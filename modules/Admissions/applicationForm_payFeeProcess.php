@@ -65,6 +65,12 @@ if (empty($accessID) || empty($identifier) || empty($gibbonFormID)) {
     $formPayment->setCancelURL($URLPayment->withAbsoluteUrl());
     
     if (!$formPayment->incomingPayment()) {
+        // Check that the application form has been submitted before payment
+        if (empty($formData->getStatus()) || $formData->getStatus() == 'Incomplete') {
+            header("Location: {$URL->withReturn($source == 'submission' ? 'error3' : 'error0')}");
+            exit;
+        }
+
         // Check that accounts exist and are accessible
         if (empty($account) || empty($formData)) {
             header("Location: {$URL->withReturn($source == 'submission' ? 'success5' : 'error0')}");
