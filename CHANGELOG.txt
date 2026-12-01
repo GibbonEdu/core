@@ -23,6 +23,7 @@ v30.0.05
 --------
 
     Security
+        System: added an incremental timeout to failed login attempts
     
     Bug Fixes
 
