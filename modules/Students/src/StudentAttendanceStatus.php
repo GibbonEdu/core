@@ -80,7 +80,7 @@ class StudentAttendanceStatus
             $isStudentOffTimetableToday = $this->schoolYearSpecialDayGateway->getIsStudentOffTimetableByDate($gibbonSchoolYearID, $gibbonPersonID, $today);
 
             if ($isStudentOffTimetableToday) {
-                $details .= '<li>'.__('The student is off timetable today for ').$isStudentOffTimetableToday['name'].'</li>';
+                $details .= '<li>'.__('The student is off timetable today for {reason}.', ['reason' => $isStudentOffTimetableToday['name']]).'</li>';
             } else {
                 $classes = $this->timetableGateway->selectTimetabledPeriodsByPersonAndDateRange($gibbonPersonID, $today, $today)->fetchAll();
                 $currentClass = null;
@@ -98,12 +98,12 @@ class StudentAttendanceStatus
                     }
 
                     $className = Format::courseClassName($currentClass['courseNameShort'], $currentClass['classNameShort']);
-                    $roomName = $currentClass['roomName'];
+                    $roomName = !empty($currentClass['roomName']) ? $currentClass['roomName'] : __('No Facility');
 
                     if (($currentClass['attendance'] ?? 'Y') == 'Y') {
                         $currentClassAttendance = $this->attendanceLogGateway->selectClassAttendanceLogsByPersonAndDate($currentClass['gibbonCourseClassID'], $gibbonPersonID, $today)->fetch() ?: [];
                         $details .= '<li>'.__('Currently, {type} in {class}, {room}.', [
-                            'type'  => $currentClassAttendance['type'] ?? 'attendance has not been recorded yet',
+                            'type'  => !empty($currentClassAttendance['type']) ? __($currentClassAttendance['type']) : __('attendance has not been recorded yet'),
                             'class' => $className,
                             'room'  => $roomName,
                         ]).'</li>';
