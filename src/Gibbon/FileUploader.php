@@ -327,6 +327,7 @@ class FileUploader
                 IMAGETYPE_JPEG => 'jpg',
                 IMAGETYPE_PNG  => 'png',
                 IMAGETYPE_GIF  => 'gif',
+                IMAGETYPE_WEBP => 'webp',
             ];
 
             $mimeType = $imageInfo[2];
@@ -438,7 +439,7 @@ class FileUploader
         // original location (source == dest), discard the copy; otherwise put
         // the original file back where it was.
         if (isset($tempPath)) {
-            if ($resized && $destPath === $originalSourcePath) {
+            if ($resized && $destPath === $originalSourcePath && $tempPath !== $destPath) {
                 unlink($tempPath);
             } else {
                 rename($tempPath, $originalSourcePath);
