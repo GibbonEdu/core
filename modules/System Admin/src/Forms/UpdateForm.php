@@ -22,13 +22,13 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 namespace Gibbon\Module\SystemAdmin\Forms;
 
 use Gibbon\Contracts\Services\Session;
-use Gibbon\Database\Updater;
 use Gibbon\Domain\System\SettingGateway;
 use Gibbon\Filesystem\VersionCatalog;
-use Gibbon\Forms\Form;
+use Gibbon\Database\Updater;
 use Gibbon\Forms\Layout\Column;
 use Gibbon\Forms\Layout\Row;
 use Gibbon\Services\Format;
+use Gibbon\Forms\Form;
 
 /**
  * Builds the available system update actions and their changelogs.
@@ -43,7 +43,13 @@ class UpdateForm
     private VersionCatalog $versionCatalog;
     private string $backupVersion;
     private bool $isUpdateActive = false;
+    private bool $canRunAutomaticFileUpdate = true;
 
+    /**
+     * @param Session $session
+     * @param SettingGateway $settingGateway
+     * @return void
+     */
     public function __construct(Session $session, SettingGateway $settingGateway)
     {
         $this->session = $session;
@@ -51,16 +57,25 @@ class UpdateForm
     }
 
     /**
+     * Build the update form: a section for each release, with its changelog and the action for it.
+     *
      * @param Updater $updater
      * @param VersionCatalog $versionCatalog
      * @param bool $isUpdateActive Whether a background file or database update is active.
+     * @param bool $canRunAutomaticFileUpdate Whether the automatic core-file update can write its required paths.
      * @return Form
      */
-    public function createForm(Updater $updater, VersionCatalog $versionCatalog, bool $isUpdateActive = false): Form
+    public function createForm(
+        Updater $updater,
+        VersionCatalog $versionCatalog,
+        bool $isUpdateActive = false,
+        bool $canRunAutomaticFileUpdate = true
+    ): Form
     {
         $this->updater = $updater;
         $this->versionCatalog = $versionCatalog;
         $this->isUpdateActive = $isUpdateActive;
+        $this->canRunAutomaticFileUpdate = $canRunAutomaticFileUpdate;
 
         $versions = $versionCatalog->fetch($updater->versionCode);
         $changelog = $versionCatalog->getChangeLogFromFile();
@@ -171,8 +186,13 @@ class UpdateForm
     {
         $isBackgroundEligible = $this->isDatabaseUpdateRelease($version, $updateRequired)
             || $this->isNextRelease($version, $nextRelease);
+        // Only offer a restore that would not leave the database ahead of the restored files
+        $isRestoreRelease = $version === $this->backupVersion
+            && version_compare($version, (string) $this->updater->versionDB, '>=');
+        $isHigherVersion = version_compare($version, $this->updater->versionCode, '>');
+        $isCuttingEdgeCheck = $this->isCheckForUpdatesAvailable($version, $nextRelease, $updateRequired, $cuttingEdge);
 
-        if ($this->isUpdateActive && $isBackgroundEligible) {
+        if ($this->isUpdateActive && ($isBackgroundEligible || $isRestoreRelease || $isCuttingEdgeCheck)) {
             $row->addButton(__('Update in Progress'))
                 ->addClass('text-sm text-gray-600')
                 ->setAttribute('disabled', 'disabled');
@@ -184,21 +204,12 @@ class UpdateForm
             return;
         }
 
-        if ($this->isNextRelease($version, $nextRelease)) {
-            $submit = $row->addSubmit(__('Update to {version}', ['version' => $version]))
-                ->addClass('text-sm text-gray-600');
+        if ($isCuttingEdgeCheck) {
+            $submit = $row->addSubmit(__('Check for Updates'))->addClass('text-sm text-gray-600');
             $this->enableBackgroundSubmission(
                 $submit,
-                $this->session->get('absoluteURL').'/modules/System Admin/updateFilesProcess.php'
+                $this->session->get('absoluteURL').'/modules/System Admin/updateCheckProcess.php'
             );
-            return;
-        }
-
-        if (version_compare($version, $this->updater->versionCode, '>')) {
-            $row->addButton(__('Update Available', ['version' => $version]))
-                ->addClass('text-sm text-gray-600')
-                ->setAttribute('disabled', 'disabled')
-                ->setAttribute('title', __('Update earlier versions first'));
             return;
         }
 
@@ -209,12 +220,54 @@ class UpdateForm
             return;
         }
 
-        if ($version === $this->backupVersion) {
+        if (!$this->canRunAutomaticFileUpdate && ($isHigherVersion || $isRestoreRelease)) {
+            $row->addButton(__('Unavailable'))
+                ->addClass('text-sm text-gray-600')
+                ->setAttribute('disabled', 'disabled');
+            return;
+        }
+
+        if (empty($this->versionCatalog->getCatalogVersion()) && ($isHigherVersion || $isRestoreRelease)) {
+            $row->addButton(__('Unavailable'))
+                ->addClass('text-sm text-gray-600')
+                ->setAttribute('disabled', 'disabled');
+            return;
+        }
+
+        if ($this->isNextRelease($version, $nextRelease)) {
+            $requiredPhp = (string) ($nextRelease['phpVersion'] ?? '');
+            if ($requiredPhp !== '' && version_compare(phpversion(), $requiredPhp, '<')) {
+                $row->addButton(__('Requires {version} or higher', ['version' => 'PHP '.$requiredPhp]))
+                    ->addClass('text-sm text-gray-600')
+                    ->setAttribute('disabled', 'disabled');
+                return;
+            } else {
+                $submit = $row->addSubmit(__('Update to {version}', ['version' => $version]))
+                    ->addClass('text-sm text-gray-600');
+                $this->enableBackgroundSubmission(
+                    $submit,
+                    $this->session->get('absoluteURL').'/modules/System Admin/updateFilesProcess.php'
+                );
+                return;
+            }
+        }
+
+        if ($isHigherVersion) {
+            $row->addButton(__('Update Available', ['version' => $version]))
+                ->addClass('text-sm text-gray-600')
+                ->setAttribute('disabled', 'disabled')
+                ->setAttribute('title', __('Update earlier versions first'));
+            return;
+        }
+
+        if ($isRestoreRelease) {
             $restorePath = $this->session->get('absoluteURL').'/modules/System Admin/updateRestoreProcess.php';
-            $row->addSubmit(__('Downgrade to {version}', ['version' => $version]))
+            $submit = $row->addSubmit(__('Downgrade to {version}', ['version' => $version]))
                 ->addClass('rounded-md')
                 ->setAttribute('formaction', $restorePath)
+                ->setAttribute('hx-confirm', __('Replace your current files with the previous version? Your database will not be changed.'))
                 ->setColor('gray');
+            $this->enableBackgroundSubmission($submit, $restorePath);
         }
     }
 
@@ -250,11 +303,11 @@ class UpdateForm
     }
 
     /**
-     * Configure only background-eligible update buttons for an HTMX submission.
-     *
-     * Restore and InnoDB controls keep their synchronous native form behavior.
+     * Configure a background update or restore button for an HTMX submission.
      *
      * @param object $submit
+     * @param string $action
+     * @return void
      */
     private function enableBackgroundSubmission(object $submit, string $action): void
     {
@@ -303,7 +356,12 @@ class UpdateForm
     }
 
     /**
+     * Get the changelog column, adding details if earlier versions have changelog data.
+     *
+     * @param Column $column
+     * @param string $version
      * @param array<string, mixed>|null $nextRelease
+     * @return Column
      */
     private function getChangelogColumn(Column $column, string $version, ?array $nextRelease): Column
     {
@@ -322,6 +380,8 @@ class UpdateForm
     }
 
     /**
+     * Whether a Development release is hidden from users who are not on cutting edge.
+     *
      * @param array $release
      * @param bool $cuttingEdge
      * @return bool
@@ -332,6 +392,8 @@ class UpdateForm
     }
 
     /**
+     * Whether a release is the installed version, and a database update is pending.
+     *
      * @param string $version
      * @param bool $updateRequired
      * @return bool
@@ -342,6 +404,29 @@ class UpdateForm
     }
 
     /**
+     * Whether the installed version can be checked for newer commits: a cutting edge install on a
+     * Development version, with no newer version to update to.
+     *
+     * @param string $version
+     * @param array|null $nextRelease
+     * @param bool $updateRequired
+     * @param bool $cuttingEdge
+     * @return bool
+     */
+    private function isCheckForUpdatesAvailable(string $version, ?array $nextRelease, bool $updateRequired, bool $cuttingEdge): bool
+    {
+        if (!$cuttingEdge || $updateRequired || $nextRelease !== null || $version !== $this->updater->versionCode) {
+            return false;
+        }
+
+        $status = $this->versionCatalog->getCatalog()[$version]['status'] ?? '';
+
+        return strtolower((string) $status) === 'development';
+    }
+
+    /**
+     * Whether a release is the next version offered by a file update.
+     *
      * @param string $version
      * @param array|null $nextRelease
      * @return bool

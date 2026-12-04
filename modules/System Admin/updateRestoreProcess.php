@@ -20,18 +20,21 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
 use Gibbon\Data\Validator;
-use Gibbon\Domain\System\SettingGateway;
-use Gibbon\Domain\System\SessionGateway;
 use Gibbon\Database\Updater;
+use Gibbon\Domain\System\SettingGateway;
 use Gibbon\Filesystem\Downloader;
-use Gibbon\Filesystem\VersionCatalog;
 use Gibbon\Filesystem\FileUpdater;
+use Gibbon\Filesystem\Filesystem;
+use Gibbon\Module\SystemAdmin\SystemUpdateMonitor;
+use Gibbon\Module\SystemAdmin\SystemUpdateProcess;
+use Gibbon\Module\SystemAdmin\SystemUpdateProgress;
+use Gibbon\Services\BackgroundProcessor;
 
 require_once '../../gibbon.php';
 
 $_POST = $container->get(Validator::class)->sanitize($_POST);
 
-//Module includes
+// Module includes
 require_once __DIR__ . '/moduleFunctions.php';
 
 $URL = $session->get('absoluteURL').'/index.php?q=/modules/System Admin/update.php';
@@ -40,96 +43,74 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/update.php') 
     $URL .= '&return=error0';
     header("Location: {$URL}");
     exit;
-} else {
-    // Proceed!
-    $settingGateway = $container->get(SettingGateway::class);
-    $updater = $container->get(Updater::class);
+}
 
-    // Working folder for zip, staging, backup, and lock
-    $absolutePath = $session->get('absolutePath');
-    $baseDir = $absolutePath.'/'.Downloader::BASE_DIR;
-    $lockPath = $baseDir.'/fileUpdate.lock';
-
-    $directoryReady = !empty($absolutePath) && is_dir($absolutePath);
-    if ($directoryReady && !is_dir($baseDir)) {
-        $directoryReady = mkdir($baseDir, 0755, true) || is_dir($baseDir);
-    }
-
-    if (!$directoryReady || !is_writable($baseDir)) {
-        $URL .= '&return=errorFileDirectory';
-        header("Location: {$URL}");
-        exit;
-    }
-
-    // Stop two admins running update at the same time
-    $lock = @fopen($lockPath, 'c');
-    if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
-        if ($lock !== false) {
-            fclose($lock);
-        }
-        $URL .= '&return=errorFileBusy';
-        header("Location: {$URL}");
-        exit;
-    }
-
-    // Keep going even if the browser disconnects and allow enough time for download + replace
-    ignore_user_abort(true);
-    @set_time_limit(3000);
-
-    // Put the site into maintenance mode while files are replaced
-    $settingGateway->updateSettingByScope('System Admin', 'maintenanceMode', 'Y');
-    $settingGateway->updateSettingByScope('System Admin', 'fileUpdater', 'running');
-
-    $backupVersion = $container->get(SettingGateway::class)->getSettingByScope('System Admin', 'fileUpdaterBackup');
-
-    $return = 'errorFiles';
-
-    try {
-        // Ensure the release exists and has a file path
-        $release = $container->get(VersionCatalog::class)->getRelease($backupVersion);
-        if (empty($release) || empty($release['filePath'])) {
-            throw new \RuntimeException(Downloader::ERROR_INVALID);
-        }
-
-        // Restore backed up files from previous release
-        $container->get(FileUpdater::class)->restore();
-
-        // Clear caches so any new files are loaded
-        removeDirectoryContents($absolutePath.'/uploads/cache');
-        $session->forget('pageLoads');
-
-        // Re-attach the admin session so the user stays logged in after files change
-        $data = [
-            'gibbonSessionID' => session_id(),
-            'gibbonPersonID' => $session->get('gibbonPersonID'),
-            'sessionStatus' => 'Logged In',
-            'timestampModified' => date('Y-m-d H:i:s'),
-        ];
-        $container->get(SessionGateway::class)->insertAndUpdate($data, $data);
-
-        $settingGateway->updateSettingByScope('System Admin', 'fileUpdater', 'idle');
-        $settingGateway->updateSettingByScope('System Admin', 'fileUpdaterBackup', '');
-        $return = 'success0';
-    } catch (\Throwable $e) {
-        // Save the failure stage for the update page message
-        error_log('fileRestoreProcess: '.$e->getMessage());
-        $session->set('fileRestoreStage', $e->getMessage());
-        $settingGateway->updateSettingByScope('System Admin', 'fileUpdater', 'failed');
-    } finally {
-        // Clear staging and any leftover zip (backup folder is kept)
-        removeDirectoryContents($baseDir.'/staging');
-        if (is_file($baseDir.'/package.zip')) {
-            unlink($baseDir.'/package.zip');
-        }
-
-        // Turn maintenance off and release the lock
-        $settingGateway->updateSettingByScope('System Admin', 'maintenanceMode', 'N');
-        flock($lock, LOCK_UN);
-        fclose($lock);
-    }
-
-    // Return to the update page with success or failure
-    $URL .= '&return='.$return;
+// Two POST fields make gibbon.php check the CSRF token, so require confirm and address.
+if (($_POST['confirm'] ?? '') !== 'Y' || empty($_POST['address'])) {
+    $URL .= '&return=error3';
     header("Location: {$URL}");
     exit;
 }
+
+$settingGateway = $container->get(SettingGateway::class);
+$absolutePath = $session->get('absolutePath');
+$filesystem = $container->get(Filesystem::class);
+$baseDir = $filesystem->getSecureDirectory($absolutePath, Downloader::BASE_DIR);
+
+if (!$filesystem->ensureDirectory($baseDir)) {
+    $URL .= '&return=errorFilePermissions';
+    header("Location: {$URL}");
+    exit;
+}
+
+// Check the local backup holds the recorded version before accepting a restore request.
+$backupVersion = (string) $settingGateway->getSettingByScope('System Admin', 'fileUpdaterBackup');
+if (!$container->get(FileUpdater::class)->hasBackup($backupVersion)) {
+    $URL .= '&return=errorRestore';
+    header("Location: {$URL}");
+    exit;
+}
+
+// The restored files must not be older than the database, or the schema would be ahead of the code
+if (version_compare($backupVersion, (string) $container->get(Updater::class)->versionDB, '<')) {
+    $URL .= '&return=errorRestore';
+    header("Location: {$URL}");
+    exit;
+}
+
+// Stale updates left behind by a crashed process are cleared by the monitor
+if ($container->get(SystemUpdateMonitor::class)->isBusy()) {
+    $URL .= '&return=errorUpdateBusy';
+    header("Location: {$URL}");
+    exit;
+}
+
+$backgroundProcessor = $container->get(BackgroundProcessor::class);
+
+try {
+    $container->get(SystemUpdateProgress::class)->begin('restore');
+    $gibbonLogID = $backgroundProcessor->startProcess(SystemUpdateProcess::class, 'run', ['restore']);
+} catch (\Throwable $error) {
+    error_log('updateRestoreProcess background start failed: '.$error->getMessage());
+
+    try {
+        $container->get(SystemUpdateProgress::class)->fail('preparing');
+    } catch (\Throwable $progressError) {
+        error_log('updateRestoreProcess progress failure-state error: '.$progressError->getMessage());
+    }
+
+    $URL .= '&return=errorUpdateFailed';
+    header("Location: {$URL}");
+    exit;
+}
+
+if (($_SERVER['HTTP_HX_REQUEST'] ?? '') === 'true') {
+    header('HX-Trigger: '.json_encode([
+        'background-update-started' => ['gibbonLogID' => $gibbonLogID],
+    ]));
+    http_response_code(204);
+    exit;
+}
+
+header("Location: {$URL}");
+exit;

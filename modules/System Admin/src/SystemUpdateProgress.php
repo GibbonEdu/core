@@ -36,8 +36,8 @@ final class SystemUpdateProgress
     private const SCOPE = 'System Admin';
     private const NAME = 'backgroundUpdateProgress';
 
-    private const TYPES = ['file', 'database'];
-    private const STAGES = ['preparing', 'downloading', 'installing', 'finalizing'];
+    private const TYPES = ['file', 'database', 'restore', 'cuttingEdgeCheck'];
+    private const STAGES = ['preparing', 'checking', 'upToDate', 'downloading', 'installing', 'restoring', 'finalizing'];
     private const STATUSES = ['idle', 'working', 'failed', 'complete'];
 
     private const DEFAULT_SNAPSHOT = [
@@ -56,6 +56,10 @@ final class SystemUpdateProgress
     /** @var array<string, string> */
     private array $stageLabels;
 
+    /**
+     * @param SettingGateway $settingGateway
+     * @return void
+     */
     public function __construct(private SettingGateway $settingGateway)
     {
         $this->statusLabels = [
@@ -63,27 +67,50 @@ final class SystemUpdateProgress
             'failed'  => __('Failed'),
         ];
         $this->typeLabels = [
-            'file'     => __('System update in progress.'),
-            'database' => __('Database update in progress.'),
+            'file'             => __('File system update in progress.'),
+            'database'         => __('Database update in progress.'),
+            'restore'          => __('File system restore in progress.'),
+            'cuttingEdgeCheck' => __('Cutting Edge update check in progress.'),
         ];
         $this->stageLabels = [
+            'checking'    => __('Checking for updates…'),
+            'upToDate'    => __('Up to date'),
             'preparing'   => __('Preparing update…'),
             'downloading' => __('Downloading update…'),
             'installing'  => __('Installing update…'),
+            'restoring'   => __('Restoring files…'),
             'finalizing'  => __('Finalizing update…'),
         ];
     }
 
+    /**
+     * Get the translated label for a status code.
+     *
+     * @param string|null $status
+     * @return string|null
+     */
     public function getStatusLabel(?string $status): ?string
     {
         return $status === null ? null : ($this->statusLabels[$status] ?? null);
     }
 
+    /**
+     * Get the translated label for an update type.
+     *
+     * @param string|null $type
+     * @return string|null
+     */
     public function getTypeLabel(?string $type): ?string
     {
         return $type === null ? null : ($this->typeLabels[$type] ?? null);
     }
 
+    /**
+     * Get the translated label for an update stage.
+     *
+     * @param string|null $stage
+     * @return string|null
+     */
     public function getStageLabel(?string $stage): ?string
     {
         return $stage === null ? null : ($this->stageLabels[$stage] ?? null);
@@ -91,6 +118,10 @@ final class SystemUpdateProgress
 
     /**
      * Replace the current snapshot when an accepted update starts.
+     *
+     * @param string $type
+     * @throws \InvalidArgumentException When the type is not allowed.
+     * @return void
      */
     public function begin(string $type): void
     {
@@ -106,6 +137,12 @@ final class SystemUpdateProgress
 
     /**
      * Store the current update stage and progress percentage.
+     *
+     * @param string $stage
+     * @param string $status
+     * @param int|null $progress
+     * @throws \InvalidArgumentException When the stage, status or progress is not allowed.
+     * @return void
      */
     public function update(string $stage, string $status, ?int $progress): void
     {
@@ -124,6 +161,10 @@ final class SystemUpdateProgress
 
     /**
      * Record a failure without storing technical error details.
+     *
+     * @param string $stage
+     * @throws \InvalidArgumentException When the stage is not allowed.
+     * @return void
      */
     public function fail(string $stage): void
     {
@@ -182,19 +223,51 @@ final class SystemUpdateProgress
     }
 
     /**
+     * Get the Unix time of the last snapshot write, which acts as the update
+     * heartbeat. Returns null when no valid timestamp has been recorded.
+     *
+     * @return int|null
+     */
+    public function getUpdatedAt(): ?int
+    {
+        $value = $this->settingGateway->getSettingByScope(self::SCOPE, self::NAME);
+        if (!is_string($value)) {
+            return null;
+        }
+
+        try {
+            $snapshot = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
+
+        $updated = is_array($snapshot) ? ($snapshot['updated'] ?? null) : null;
+
+        return is_int($updated) && $updated > 0 ? $updated : null;
+    }
+
+    /**
+     * Write the snapshot to the database, stamped with the current time so
+     * that every write also records a heartbeat.
+     *
      * @param array{type: ?string, stage: ?string, status: string, progress: ?int} $snapshot
+     * @return void
      */
     private function write(array $snapshot): void
     {
         $this->settingGateway->updateSettingByScope(
             self::SCOPE,
             self::NAME,
-            json_encode($snapshot, JSON_THROW_ON_ERROR)
+            json_encode($snapshot + ['updated' => time()], JSON_THROW_ON_ERROR)
         );
     }
 
     /**
+     * Assert that a value is in the allowed list.
+     *
+     * @param string $value
      * @param string[] $allowed
+     * @return void
      */
     private function assertAllowed(string $value, array $allowed): void
     {
@@ -203,6 +276,12 @@ final class SystemUpdateProgress
         }
     }
 
+    /**
+     * Assert that progress is a valid percentage or null.
+     *
+     * @param int|null $progress
+     * @return void
+     */
     private function assertProgress(?int $progress): void
     {
         if ($progress !== null && ($progress < 0 || $progress > 100)) {
@@ -211,14 +290,23 @@ final class SystemUpdateProgress
     }
 
     /**
+     * Check if value is null or in the allowed list.
+     *
      * @param mixed $value
      * @param string[] $allowed
+     * @return bool
      */
     private function isAllowedOrNull(mixed $value, array $allowed): bool
     {
         return $value === null || (is_string($value) && in_array($value, $allowed, true));
     }
 
+    /**
+     * Normalize progress to an integer between 0 and 100.
+     *
+     * @param mixed $progress
+     * @return int|null
+     */
     private function normalizeProgress(mixed $progress): ?int
     {
         return is_int($progress) && $progress >= 0 && $progress <= 100 ? $progress : null;

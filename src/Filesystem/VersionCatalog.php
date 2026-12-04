@@ -34,13 +34,19 @@ class VersionCatalog
 {
     public const CATALOG_URL = 'https://gibbonedu.org/services/version/versionCheck.php';
 
-    // Only these hosts may appear in package URLs
+    // Only these hosts may appear in package URLs, each with the path it must start with.
+    // GitHub hosts everyone's code, so they are limited to the GibbonEdu organisation.
     protected $allowedHosts = [
-        'gibbonedu.org',
-        'www.gibbonedu.org',
-        'github.com',
-        'codeload.github.com',
-        'release-assets.githubusercontent.com',
+        'gibbonedu.org'       => '/',
+        'www.gibbonedu.org'   => '/',
+        'github.com'          => '/GibbonEdu/',
+        'codeload.github.com' => '/GibbonEdu/',
+    ];
+
+    // GitHub redirects release downloads here. Anyone can publish files on this host,
+    // so it is only accepted as a redirect from an allowed host, never as the first URL.
+    protected $redirectHosts = [
+        'release-assets.githubusercontent.com' => '/',
     ];
 
     protected $session;
@@ -48,14 +54,46 @@ class VersionCatalog
     protected $catalogVersion = '';
     protected $catalog = [];
 
+    /**
+     * Create a catalog reader for the current install.
+     *
+     * @param Session $session
+     * @return void
+     */
     public function __construct(Session $session)
     {
         $this->session = $session;
     }
 
+    /**
+     * Create the HTTP client used to fetch the catalog.
+     *
+     * @param array $options
+     * @return Client
+     */
+    protected function createClient(array $options) : Client
+    {
+        return new Client($options);
+    }
+
+    /**
+     * Get all versions stored in the catalog.
+     *
+     * @return array
+     */
     public function getCatalog() : array
     {
         return $this->catalog;
+    }
+
+    /**
+     * Get the version string of the currently loaded catalog.
+     *
+     * @return string
+     */
+    public function getCatalogVersion() : string
+    {
+        return $this->catalogVersion;
     }
 
     /**
@@ -78,7 +116,7 @@ class VersionCatalog
         }
 
         try {
-            $client = new Client([
+            $client = $this->createClient([
                 'connect_timeout' => 10,
                 'timeout'         => 30,
             ]);
@@ -191,7 +229,7 @@ class VersionCatalog
             ? ['legacy', 'current', 'development']
             : ['legacy', 'current'];
 
-        // Walk versions in order so version numbers stay sequential
+        // Check versions oldest first, so the next release after the current one is found
         $versions = array_keys($catalog);
         usort($versions, 'version_compare');
 
@@ -213,7 +251,7 @@ class VersionCatalog
 
             $checksum = trim($entry['checksum'] ?? '');
             $filePath = trim($entry['filePath'] ?? '');
-            if ($checksum == '' || $filePath == '' || !$this->isHostAllowed($filePath)) {
+            if ((!$cuttingEdge && $checksum == '') || $filePath == '' || !$this->isHostAllowed($filePath)) {
                 // Next version has no package yet — stop here
                 return null;
             }
@@ -230,26 +268,116 @@ class VersionCatalog
     }
 
     /**
-     * Check the package URL is on an allowed gibbonedu.org host.
+     * The Development release for the installed version, used to check for newer commits on the same
+     * version. Returns null unless the catalog lists the version as Development with an allowed package URL.
      *
-     * @param string $url
-     * @return bool
+     * @param string $currentVersion
+     * @return array|null
      */
-    public function isHostAllowed(string $url) : bool
+    public function getCuttingEdgeRelease(string $currentVersion): ?array
     {
-        $parts = parse_url($url);
-        if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
-            return false;
+        $currentVersion = trim($currentVersion);
+        if ($currentVersion === '') {
+            return null;
         }
 
-        $scheme = strtolower($parts['scheme']);
-        if ($scheme != 'http' && $scheme != 'https') {
-            return false;
+        $entry = $this->fetch($currentVersion)[$currentVersion] ?? null;
+        if (!is_array($entry) || strtolower(trim($entry['status'] ?? '')) !== 'development') {
+            return null;
         }
 
-        return in_array(strtolower($parts['host']), $this->allowedHosts);
+        $filePath = trim($entry['filePath'] ?? '');
+        if ($filePath === '' || !$this->isHostAllowed($filePath)) {
+            return null;
+        }
+
+        $entry['version'] = $currentVersion;
+        $entry['checksum'] = '';
+        $entry['filePath'] = $filePath;
+        $entry['status'] = 'development';
+
+        return $entry;
     }
 
+    /**
+     * Ask GitHub for the newest commit on the branch that a Development package is archived from.
+     *
+     * @param array $release A Development release, from getCuttingEdgeRelease() or getNextRelease().
+     * @return string The full commit SHA, in lower case.
+     * @throws \RuntimeException When the branch or its commit cannot be read.
+     */
+    public function getCuttingEdgeCommit(array $release): string
+    {
+        $url = parse_url((string) ($release['filePath'] ?? ''));
+        if (!is_array($url)
+            || strtolower($url['host'] ?? '') !== 'github.com'
+            || preg_match('#^/(GibbonEdu/[^/]+)/archive/refs/heads/([^/]+)\.zip$#i', $url['path'] ?? '', $match) !== 1) {
+            throw new \RuntimeException('The Development package is not a GibbonEdu branch archive.');
+        }
+
+        try {
+            $response = $this->createClient(['connect_timeout' => 10, 'timeout' => 30])->request(
+                'GET',
+                'https://api.github.com/repos/'.$match[1].'/commits/'.rawurlencode(rawurldecode($match[2])),
+                ['headers' => ['Accept' => 'application/vnd.github+json'], 'http_errors' => false]
+            );
+        } catch (\Throwable $e) {
+            throw new \RuntimeException('Could not ask GitHub for the latest commit: '.$e->getMessage(), 0, $e);
+        }
+
+        if ($response->getStatusCode() !== 200) {
+            throw new \RuntimeException('GitHub returned HTTP '.$response->getStatusCode().' for the branch commit.');
+        }
+
+        $body = json_decode((string) $response->getBody(), true);
+        $sha = strtolower((string) (is_array($body) ? ($body['sha'] ?? '') : ''));
+        if (preg_match('/^[0-9a-f]{40}$/', $sha) !== 1) {
+            throw new \RuntimeException('GitHub did not return a commit SHA for the branch.');
+        }
+
+        return $sha;
+    }
+
+    /**
+     * Check the package URL is https, on an allowed host, and under the path allowed for that host.
+     *
+     * @param string $url
+     * @param bool $isRedirect Whether the URL is a redirect from an allowed URL, not the first one.
+     * @return bool
+     */
+    public function isHostAllowed(string $url, bool $isRedirect = false) : bool
+    {
+        $parts = parse_url($url);
+        if ($parts === false
+            || strtolower($parts['scheme'] ?? '') !== 'https'
+            || empty($parts['host'])
+            || isset($parts['user'])
+            || isset($parts['pass'])
+            || (isset($parts['port']) && $parts['port'] !== 443)) {
+            return false;
+        }
+
+        $hosts = $isRedirect ? $this->allowedHosts + $this->redirectHosts : $this->allowedHosts;
+        $requiredPath = $hosts[strtolower($parts['host'])] ?? null;
+        if ($requiredPath === null) {
+            return false;
+        }
+
+        // Dot segments, encoded dots and slashes, and backslashes could step out of the allowed path
+        $path = $parts['path'] ?? '/';
+        if (preg_match('#(^|/)\.\.?(/|$)|%2e|%2f|%5c|\\\\#i', $path) === 1) {
+            return false;
+        }
+
+        return stripos($path, $requiredPath) === 0;
+    }
+
+    /**
+     * Merge changelog entries into the catalog, newest version first.
+     *
+     * @param array $catalog
+     * @return void
+     */
     public function mergeCatalog(array $catalog) : void
     {
         foreach ($catalog as $version => $entry) {
@@ -258,7 +386,7 @@ class VersionCatalog
             }
 
             $this->catalog[$version] = !empty($this->catalog[$version])
-                ? array_merge($this->catalog[$version], $entry)
+                ? array_merge($entry, $this->catalog[$version])
                 : $entry;
         }
 
@@ -270,6 +398,7 @@ class VersionCatalog
      * Parse the root CHANGELOG.txt file into version and category entries.
      *
      * @param string|null $filePath
+     * @param int $limit The maximum number of versions to return.
      * @return array<string, array<string, string[]>>
      */
     public function getChangeLogFromFile($filePath = null, int $limit = 10) : array
@@ -290,6 +419,12 @@ class VersionCatalog
         return array_slice($this->parseChangeLog($lines), 0, $limit, true);
     }
 
+    /**
+     * Parse changelog text in the same format as CHANGELOG.txt.
+     *
+     * @param string $content
+     * @return array
+     */
     public function getChangeLogFromString(string $content) : array
     {
         if (empty($content)) {
@@ -301,6 +436,12 @@ class VersionCatalog
         return $this->parseChangeLog($lines);
     }
 
+    /**
+     * Parse changelog lines into versions, categories and entries.
+     *
+     * @param array $lines
+     * @return array
+     */
     protected function parseChangeLog(array $lines): array
     {
         $changelog = [];

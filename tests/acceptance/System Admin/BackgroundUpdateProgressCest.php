@@ -19,55 +19,42 @@ class BackgroundUpdateProgressCest
         $I->deleteFromDatabase('gibbonLog', ['title' => self::OTHER_PROCESS_TITLE]);
     }
 
-    public function activeProgressAppearsAfterOverviewAndSnapshotChangesPollResponse(AcceptanceTester $I): void
+    public function activeProgressAppearsAfterOverviewAndPollsJsonInPlace(AcceptanceTester $I): void
     {
         $this->setProgress($I, 'database', 'installing', 'working', 70);
         $gibbonLogID = $this->createGibbonLog($I);
-        $displayGibbonLogID = str_pad((string) $gibbonLogID, 16, '0', STR_PAD_LEFT);
 
         $I->loginAsAdmin();
         $I->amOnModulePage('System Admin', 'update.php');
-        $I->seeElement(sprintf(
-            '#updateProgressRegion[hx-get*="updateProgressAjax.php?gibbonLogID=%s"]',
-            $displayGibbonLogID
-        ));
-        $I->seeElement('#updateProgressRegion', [
-            'hx-target' => '#updateProgressRegion',
-            'hx-swap' => 'outerHTML',
-            'hx-trigger' => 'every 1s',
-        ]);
-        $I->see('Running', '#updateProgress');
-        $I->see('Database update', '#updateProgress');
         $I->see('Installing update…', '#updateProgress');
-        $I->see('70%', '#updateProgress');
         $I->seeElement('#updateProgress', [
             'x-show' => 'updateProgressOpen',
             'role' => 'dialog',
             'aria-modal' => 'true',
         ]);
 
-        $source = $I->grabPageSource();
-        $I->assertStringContainsString('x-trap.inert.noscroll.noreturn="updateProgressOpen"', $source);
-        $I->assertStringContainsString('@click="updateProgressOpen = false"', $source);
-        $progressPosition = strpos($source, 'id="updateProgress"');
-        $overviewPosition = strpos($source, 'id="versionUpdate"');
-        $I->assertNotFalse($progressPosition, 'The update progress component was rendered.');
-        $I->assertNotFalse($overviewPosition, 'The update overview was rendered.');
-        $I->assertLessThan($progressPosition, $overviewPosition, 'Overview is rendered before the update progress component.');
 
-        // The worker only changes the shared snapshot. The same existing log
-        // record then produces an updated HTMX fragment without payload data.
+        // The worker only changes the shared snapshot. The fixed modal DOM
+        // consumes the safe JSON response and applies the new values in place.
         $this->setProgress($I, 'database', 'finalizing', 'working', 90);
-        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID='.$gibbonLogID);
-        $I->see('Finalizing update…', '#updateProgress');
-        $I->see('90%', '#updateProgress');
-        $I->seeElement('#updateProgressRegion', ['hx-trigger' => 'every 1s']);
+        $snapshot = $this->getProgressSnapshot($I, (string) $gibbonLogID);
+        $I->assertSame([
+            'state',
+            'lifecycleLabel',
+            'typeLabel',
+            'stageLabel',
+            'message',
+            'progress',
+        ], array_keys($snapshot));
+        $I->assertSame('active', $snapshot['state']);
+        $I->assertSame('Finalizing update…', $snapshot['stageLabel']);
+        $I->assertSame('', $snapshot['message']);
+        $I->assertSame(90, $snapshot['progress']);
+        $I->assertStringNotContainsString('serialisedArray', $I->grabPageSource());
 
         // A normal full-page reload uses the same current snapshot.
         $I->amOnModulePage('System Admin', 'update.php');
-        $I->seeElement('#updateProgressRegion', ['hx-trigger' => 'every 1s']);
         $I->see('Finalizing update…', '#updateProgress');
-        $I->see('90%', '#updateProgress');
     }
 
     public function zeroPaddedGibbonLogIDIsAcceptedAndNormalized(AcceptanceTester $I): void
@@ -77,15 +64,10 @@ class BackgroundUpdateProgressCest
         $zeroPaddedGibbonLogID = str_pad((string) $gibbonLogID, 16, '0', STR_PAD_LEFT);
 
         $I->loginAsAdmin();
-        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID='.$zeroPaddedGibbonLogID);
-        $I->seeResponseCodeIsSuccessful();
-        $I->see('Running', '#updateProgress');
-        $I->see('Installing update…', '#updateProgress');
-        $I->seeElement(sprintf(
-            '#updateProgressRegion[hx-get*="updateProgressAjax.php?gibbonLogID=%s"]',
-            (string) ((int) $gibbonLogID)
-        ));
-        $I->seeElement('#updateProgressRegion', ['hx-trigger' => 'every 1s']);
+        $snapshot = $this->getProgressSnapshot($I, $zeroPaddedGibbonLogID);
+        $I->assertSame('active', $snapshot['state']);
+        $I->assertSame('Running', $snapshot['lifecycleLabel']);
+        $I->assertSame('Installing update…', $snapshot['stageLabel']);
     }
 
     public function completionRefreshesAndTheReloadedPageUsesCurrentVersionData(AcceptanceTester $I): void
@@ -94,48 +76,123 @@ class BackgroundUpdateProgressCest
         $gibbonLogID = $this->createGibbonLog($I);
 
         $I->loginAsAdmin();
-        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID='.$gibbonLogID);
-        $I->seeResponseCodeIsSuccessful();
-        $I->seeResponseHeader('HX-Refresh', 'true');
-        $I->assertSame('', $I->grabPageSource());
+        $snapshot = $this->getProgressSnapshot($I, (string) $gibbonLogID);
+        $I->assertSame('complete', $snapshot['state']);
+        $I->assertSame('Complete', $snapshot['lifecycleLabel']);
+        $I->assertSame(100, $snapshot['progress']);
 
-        // PhpBrowser does not execute HTMX. Request the contractually refreshed
-        // document and assert that it recalculates normal overview data.
+        // PhpBrowser does not execute Alpine. Request the document that the
+        // component reloads after a complete response and check normal overview data.
         $I->amOnModulePage('System Admin', 'update.php');
         $I->seeElement('#updateProgress[x-cloak][style="display: none;"]');
-        $I->dontSeeElement('#updateProgressRegion[hx-trigger="every 1s"]');
         $I->see('Codebase Version');
-        $I->see('v30.0.04');
+        $I->see($this->currentVersion());
     }
 
-    public function failedInvalidAndNonUpdateRecordsRenderOnlySafeTranslatedOutput(AcceptanceTester $I): void
+    public function failedInvalidAndNonUpdateRecordsReturnOnlySafeJson(AcceptanceTester $I): void
     {
         $this->setProgress($I, 'file', 'installing', 'failed', 70);
         $gibbonLogID = $this->createGibbonLog($I);
         $otherGibbonLogID = $this->createGibbonLog($I, self::OTHER_PROCESS_TITLE);
 
         $I->loginAsAdmin();
-        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID='.$gibbonLogID);
-        $I->see('Update failed. Check the server logs and try again.', '#updateProgress');
-        $I->see('Failed', '#updateProgress');
-        $I->see('Installing update…', '#updateProgress');
-        $I->dontSeeInSource('hx-trigger="every 1s"');
+        $snapshot = $this->getProgressSnapshot($I, (string) $gibbonLogID);
+        $I->assertSame('failed', $snapshot['state']);
+        $I->assertSame('Failed', $snapshot['lifecycleLabel']);
+        $I->assertSame('Installing update…', $snapshot['stageLabel']);
+        $I->assertSame('Update failed. Check the server logs and try again, or update manually.', $snapshot['message']);
+        $I->assertSame(70, $snapshot['progress']);
 
-        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID=0');
-        $I->see('Background updates are unavailable on this system.', '#updateProgress');
+        foreach (['0', '0000000000000000', '0000000000000596invalid', '999999999', (string) $otherGibbonLogID] as $invalidID) {
+            $snapshot = $this->getProgressSnapshot($I, $invalidID);
+            $I->assertSame('unavailable', $snapshot['state']);
+            $I->assertSame('Unavailable', $snapshot['lifecycleLabel']);
+            $I->assertNull($snapshot['progress']);
+        }
+    }
 
-        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID=0000000000000000');
-        $I->see('Background updates are unavailable on this system.', '#updateProgress');
+    public function updateThatStoppedReportingIsReclaimedAsFailed(AcceptanceTester $I): void
+    {
+        // A process killed mid-update leaves a "working" snapshot behind. Its heartbeat
+        // is hours old and no process log is active, so it must not lock the updater.
+        $this->setProgress($I, 'file', 'installing', 'working', 40, time() - 7200);
+        $gibbonLogID = $this->createGibbonLog($I);
 
-        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID=0000000000000596invalid');
-        $I->see('Background updates are unavailable on this system.', '#updateProgress');
+        $I->loginAsAdmin();
+        $snapshot = $this->getProgressSnapshot($I, (string) $gibbonLogID);
+        $I->assertSame('failed', $snapshot['state']);
+        $I->assertSame('Installing update…', $snapshot['stageLabel']);
 
-        // A canonical but unknown ID must be treated exactly like an invalid ID.
-        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID=999999999');
-        $I->see('Background updates are unavailable on this system.', '#updateProgress');
+        // The update page no longer shows an active update, so actions are available again.
+        $I->amOnModulePage('System Admin', 'update.php');
+        $I->seeElement('#updateProgress[x-cloak][style="display: none;"]');
+        $I->dontSee('Update in Progress');
+    }
 
-        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID='.$otherGibbonLogID);
-        $I->see('Background updates are unavailable on this system.', '#updateProgress');
+    public function snapshotWithoutAHeartbeatIsNotTreatedAsRunning(AcceptanceTester $I): void
+    {
+        // Snapshots written before heartbeats existed carry no timestamp.
+        $this->setProgress($I, 'database', 'installing', 'working', 70, 0);
+        $gibbonLogID = $this->createGibbonLog($I);
+
+        $I->loginAsAdmin();
+        $snapshot = $this->getProgressSnapshot($I, (string) $gibbonLogID);
+        $I->assertSame('failed', $snapshot['state']);
+
+        $I->amOnModulePage('System Admin', 'update.php');
+    }
+
+    public function updateWithARecentHeartbeatStaysActive(AcceptanceTester $I): void
+    {
+        $this->setProgress($I, 'file', 'downloading', 'working', 30, time() - 20);
+        $gibbonLogID = $this->createGibbonLog($I);
+
+        $I->loginAsAdmin();
+        $snapshot = $this->getProgressSnapshot($I, (string) $gibbonLogID);
+        $I->assertSame('active', $snapshot['state']);
+
+        $I->amOnModulePage('System Admin', 'update.php');
+        $I->dontSeeElement('#updateProgress[style="display: none;"]');
+    }
+
+    public function updateActionsRejectRequestsThatCouldSkipTheCsrfCheck(AcceptanceTester $I): void
+    {
+        $actions = ['updateFilesProcess.php', 'updateProcess.php', 'updateRestoreProcess.php'];
+        // Start from an idle snapshot. A leftover working snapshot with no live process is reclaimed
+        // after 30 seconds, which would change the value this test compares against.
+        $this->setProgress($I, 'file', 'preparing', 'idle', 0);
+        $progressBefore = $I->grabFromDatabase('gibbonSetting', 'value', [
+            'scope' => 'System Admin',
+            'name' => 'backgroundUpdateProgress',
+        ]);
+
+        $I->loginAsAdmin();
+
+        foreach ($actions as $action) {
+            $url = '/modules/System Admin/'.$action;
+
+            // A plain GET has no form fields at all.
+            $I->amOnPage($url.'?type=regularRelease');
+            $I->seeInCurrentUrl('return=error3');
+
+            // A single field passes gibbon.php without a token check, so the action itself refuses it.
+            $I->amOnModulePage('System Admin', 'update.php');
+            $I->sendAjaxPostRequest($url, ['confirm' => 'Y']);
+            $I->seeInCurrentUrl('return=error3');
+
+            // The form fields without a token reach the shared CSRF check and are refused there.
+            $I->amOnModulePage('System Admin', 'update.php');
+            $I->sendAjaxPostRequest($url, ['confirm' => 'Y', 'address' => '/modules/System Admin/update.php', 'type' => 'regularRelease']);
+            $I->seeInCurrentUrl('return=error9');
+        }
+
+        // None of the rejected requests started an update or changed the progress snapshot.
+        $I->dontSeeInDatabase('gibbonLog', ['title' => self::SYSTEM_UPDATE_TITLE]);
+        $I->seeInDatabase('gibbonSetting', [
+            'scope' => 'System Admin',
+            'name' => 'backgroundUpdateProgress',
+            'value' => $progressBefore,
+        ]);
     }
 
     public function authorizationAndDuplicateSubmissionSuppressionKeepRequestsSafe(AcceptanceTester $I): void
@@ -151,14 +208,21 @@ class BackgroundUpdateProgressCest
         $I->click('Logout', 'a');
         $I->loginAsAdmin();
         $I->amOnModulePage('System Admin', 'update.php');
-        $I->see('Update in Progress');
 
-        // The active update makes the matching submit control a disabled button,
-        // preventing a normal browser submission before any update workflow starts.
+        // While an update is active, no background submit control is offered, so a second update cannot start
+        $I->dontSeeElement('[hx-post$="Process.php"]');
+
+        // A pending database update is shown as a disabled button while the update runs
+        $databaseVersion = (string) $I->grabFromDatabase('gibbonSetting', 'value', [
+            'scope' => 'System',
+            'name' => 'version',
+        ]);
         $processCount = $I->grabNumRecords('gibbonLog', [
             'title' => self::SYSTEM_UPDATE_TITLE,
         ]);
-        $I->seeElement('button[name="Update in Progress"][disabled="disabled"]');
+        if ($databaseVersion !== $this->currentVersion()) {
+            $I->seeElement('button[name="Update in Progress"][disabled="disabled"]');
+        }
         $I->assertSame($processCount, $I->grabNumRecords('gibbonLog', [
             'title' => self::SYSTEM_UPDATE_TITLE,
         ]));
@@ -168,59 +232,97 @@ class BackgroundUpdateProgressCest
         ]);
     }
 
-    public function updateAndRestoreFormTargetsRemainUnchanged(AcceptanceTester $I): void
+    public function restoreSnapshotActivatesTheExistingProgressModal(AcceptanceTester $I): void
+    {
+        $this->setProgress($I, 'restore', 'restoring', 'working', 70);
+        $gibbonLogID = $this->createGibbonLog($I);
+
+        $I->loginAsAdmin();
+        $I->amOnModulePage('System Admin', 'update.php');
+        $I->see('File system restore in progress.', '#updateProgress');
+        $I->see('Restoring files…', '#updateProgress');
+        $I->seeElement('#updateProgress', [
+            'x-show' => 'updateProgressOpen',
+            'role' => 'dialog',
+        ]);
+
+        $snapshot = $this->getProgressSnapshot($I, (string) $gibbonLogID);
+        $I->assertSame('active', $snapshot['state']);
+        $I->assertSame('File system restore in progress.', $snapshot['typeLabel']);
+        $I->assertSame('Restoring files…', $snapshot['stageLabel']);
+        $I->assertSame(70, $snapshot['progress']);
+    }
+
+    public function updateAndRestoreFormSubmissionsUseBackgroundContracts(AcceptanceTester $I): void
     {
         $I->loginAsAdmin();
         $I->amOnModulePage('System Admin', 'update.php');
 
-        $source = $I->grabPageSource();
-        $I->assertTrue(
-            str_contains($source, 'updateFilesProcess.php') || str_contains($source, 'updateProcess.php'),
-            'The update form retains its existing file or database process target.'
-        );
-        $I->assertMatchesRegularExpression(
-            '/hx-post="[^"]+\/modules\/System Admin\/(?:updateFilesProcess|updateProcess)\.php"/',
-            $source,
-            'Background-eligible update submissions use their real HTMX process action.'
-        );
-        $I->assertStringContainsString('hx-swap="none"', $source);
-        $I->seeElement('#updateProgressRegion', [
-            'hx-trigger' => 'backgroundUpdateStarted from:body',
-            'hx-target' => '#updateProgressRegion',
-            'hx-swap' => 'outerHTML',
-        ]);
-        $I->assertStringContainsString(
-            'x-on:backgroundUpdateStarted.window="updateProgressOpen = true"',
-            $source
-        );
-        $I->seeElement('#updateProgress', [
-            'x-show' => 'updateProgressOpen',
-            'style' => 'display: none;',
-        ]);
-        $I->assertStringContainsString(
-            "hx-vals='js:{gibbonLogID: event.detail.gibbonLogID}'",
-            $source
-        );
+        // The progress modal is rendered dormant, and a background submission starts it
+        $I->seeElement('#updateProgressRegion');
+        $I->seeElement('#updateProgress[style="display: none;"]');
 
-        // These controls depend on the current updater state and catalog. When
-        // the configured fixture exposes them, assert their synchronous targets.
-        if (str_contains($source, 'updateProcess.php?type=InnoDB')) {
-            $I->assertStringContainsString('updateProcess.php?type=InnoDB', $source);
+        // Background controls appear only when there is a database update, a release to install,
+        // or a backup to restore. When none applies, the page reports that the core is up to date.
+        $source = $I->grabPageSource();
+        if (preg_match('~hx-post="[^"]*/modules/System Admin/update(?:Files|Restore)?Process\.php"~', $source) === 1) {
+            // A background submission posts with HTMX to a process script and leaves the page in place
+            $I->seeElement('[hx-post$="Process.php"][hx-swap="none"]');
         }
+
+        // The restore and InnoDB controls only appear in some states, so check them when present
         if (str_contains($source, 'updateRestoreProcess.php')) {
-            $I->assertStringContainsString('updateRestoreProcess.php', $source);
+            $I->seeElement('[hx-post$="/updateRestoreProcess.php"]');
+        }
+        if (str_contains($source, 'updateProcess.php?type=InnoDB')) {
+            $I->seeElement('form[action$="updateProcess.php?type=InnoDB"]');
         }
     }
 
-    private function setProgress(AcceptanceTester $I, string $type, string $stage, string $status, int $progress): void
+    /**
+     * The release number in version.php, so the assertion follows each new release.
+     */
+    private function currentVersion(): string
     {
+        $version = '';
+        include dirname(__DIR__, 3).'/version.php';
+
+        return (string) $version;
+    }
+    /**
+     * @return array{state: string, lifecycleLabel: string, typeLabel: string, stageLabel: string, message: string, progress: ?int}
+     */
+    private function getProgressSnapshot(AcceptanceTester $I, string $gibbonLogID): array
+    {
+        $I->amOnPage('/modules/System Admin/updateProgressAjax.php?gibbonLogID='.$gibbonLogID);
+        $I->seeResponseCodeIsSuccessful();
+
+        $snapshot = json_decode($I->grabPageSource(), true, 512, JSON_THROW_ON_ERROR);
+        $I->assertIsArray($snapshot);
+
+        return $snapshot;
+    }
+
+    /**
+     * @param int|null $updated Heartbeat Unix time. Defaults to now; pass null-like 0 to omit it.
+     */
+    private function setProgress(AcceptanceTester $I, string $type, string $stage, string $status, int $progress, ?int $updated = null): void
+    {
+        $snapshot = [
+            'type' => $type,
+            'stage' => $stage,
+            'status' => $status,
+            'progress' => $progress,
+        ];
+
+        // Fixtures stand in for a live update, so they carry a fresh heartbeat
+        // unless a test deliberately simulates an update that stopped reporting.
+        if ($updated !== 0) {
+            $snapshot['updated'] = $updated ?? time();
+        }
+
         $I->updateFromDatabase('gibbonSetting', [
-            'value' => json_encode([
-                'type' => $type,
-                'stage' => $stage,
-                'status' => $status,
-                'progress' => $progress,
-            ], JSON_THROW_ON_ERROR),
+            'value' => json_encode($snapshot, JSON_THROW_ON_ERROR),
         ], [
             'scope' => 'System Admin',
             'name' => 'backgroundUpdateProgress',
