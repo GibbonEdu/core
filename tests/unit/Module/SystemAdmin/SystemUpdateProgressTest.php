@@ -34,6 +34,59 @@ require_once dirname(__DIR__, 4).'/modules/System Admin/src/SystemUpdateProgress
  */
 class SystemUpdateProgressTest extends TestCase
 {
+    public function testRecordedErrorsAreKeptAsPlainTextThroughAFailure(): void
+    {
+        [$settingGateway, $stored] = $this->createStoredSnapshotGateway();
+        $progress = new SystemUpdateProgress($settingGateway);
+
+        $progress->begin('database');
+        $progress->update('installing', 'working', 70);
+        $progress->recordErrors(["<code>ALTER TABLE x</code><br/><b>Table &#039;x&#039; doesn&#039;t exist</b><br/>"]);
+        $progress->update('installing', 'working', 80);
+        $progress->fail('installing');
+
+        $this->assertSame(["ALTER TABLE x\nTable 'x' doesn't exist"], $progress->getErrors());
+        $snapshot = json_decode($stored->value, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame('failed', $snapshot['status']);
+        $this->assertSame(["ALTER TABLE x\nTable 'x' doesn't exist"], $snapshot['errors']);
+    }
+
+    public function testStoredErrorsAreLimitedAndClearedByANewUpdate(): void
+    {
+        [$settingGateway, $stored] = $this->createStoredSnapshotGateway();
+        $progress = new SystemUpdateProgress($settingGateway);
+
+        $progress->begin('database');
+        $progress->recordErrors(array_merge(['<br/>', ' '], array_fill(0, 25, str_repeat('e', 600))));
+
+        $errors = $progress->getErrors();
+        $this->assertCount(20, $errors, 'No more than 20 messages are kept.');
+        $this->assertSame(500, strlen($errors[0]), 'Each message is shortened to 500 characters.');
+
+        $progress->begin('file');
+        $this->assertSame([], $progress->getErrors());
+        $this->assertArrayNotHasKey('errors', json_decode($stored->value, true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * A settings gateway that keeps the last value written, so tests can read the stored snapshot.
+     *
+     * @return array{0: SettingGateway, 1: object{value: ?string}}
+     */
+    private function createStoredSnapshotGateway(): array
+    {
+        $stored = (object) ['value' => null];
+        $settingGateway = $this->createMock(SettingGateway::class);
+        $settingGateway->method('getSettingByScope')->willReturnCallback(fn () => $stored->value ?? false);
+        $settingGateway->method('updateSettingByScope')->willReturnCallback(function (string $scope, string $name, string $value) use ($stored): bool {
+            $stored->value = $value;
+
+            return true;
+        });
+
+        return [$settingGateway, $stored];
+    }
+
     public function testBeginWritesTheInitialFourFieldSnapshot(): void
     {
         $settingGateway = $this->createMock(SettingGateway::class);

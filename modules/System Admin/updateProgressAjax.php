@@ -35,7 +35,7 @@ $unavailableMessage = __('Update failed. Check the server logs and try again, or
 /**
  * Send a progress snapshot to the update page as JSON.
  *
- * @param array{state: string, lifecycleLabel: string, typeLabel: string, stageLabel: string, message: string, progress: ?int} $response
+ * @param array{state: string, lifecycleLabel: string, typeLabel: string, stageLabel: string, message: string, progress: ?int, errors?: string[]} $response
  */
 $respond = static function (array $response): void {
     header('Content-Type: application/json; charset=utf-8');
@@ -119,6 +119,7 @@ switch ($progressSnapshot['status']) {
             'stageLabel'     => $stageLabel,
             'message'        => $unavailableMessage,
             'progress'       => $progress,
+            'errors'         => $progressService->getErrors(),
         ]);
         break;
 

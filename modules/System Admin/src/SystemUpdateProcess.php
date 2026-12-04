@@ -394,6 +394,7 @@ class SystemUpdateProcess extends BackgroundProcess implements ContainerAwareInt
             $errors = $this->updater->update();
             if (!empty($errors)) {
                 error_log('SystemUpdateProcess database update errors: '.print_r($errors, true));
+                $this->progress->recordErrors($errors);
                 throw new \RuntimeException('Database update failed.');
             }
 

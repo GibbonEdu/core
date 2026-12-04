@@ -729,6 +729,8 @@ class SystemUpdateProcessTest extends TestCase
             $process->run('regularRelease');
         } finally {
             $this->assertSame(['installing', 'failed'], array_slice(end($state->snapshots), 0, 2));
+            $stored = json_decode($state->values['System Admin/backgroundUpdateProgress'], true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame(['CHANGEDB.php failed'], $stored['errors'], 'The updater errors are kept for the update page.');
         }
     }
 
