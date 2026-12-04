@@ -19,6 +19,7 @@ For info about editing, see: https://twig.symfony.com/doc/2.x/
         stageLabel: {{ stageLabel|json_encode|e('html_attr') }},
         message: {{ message|json_encode|e('html_attr') }},
         progress: {{ progress|json_encode|e('html_attr') }},
+        errors: {{ errors|default([])|json_encode|e('html_attr') }},
         unavailableMessage: {{ unavailableMessage|json_encode|e('html_attr') }},
         pollTimer: null,
         init() {
@@ -59,6 +60,7 @@ For info about editing, see: https://twig.symfony.com/doc/2.x/
             this.stageLabel = snapshot.stageLabel || '';
             this.message = snapshot.message || '';
             this.progress = Number.isInteger(snapshot.progress) ? snapshot.progress : 0;
+            this.errors = Array.isArray(snapshot.errors) ? snapshot.errors : [];
 
             if (snapshot.state === 'complete') {
                 this.stopPolling();
@@ -80,6 +82,7 @@ For info about editing, see: https://twig.symfony.com/doc/2.x/
             this.stageLabel = '';
             this.message = this.unavailableMessage;
             this.progress = 0;
+            this.errors = [];
             this.stopPolling();
         },
         stopPolling() {
@@ -153,6 +156,13 @@ For info about editing, see: https://twig.symfony.com/doc/2.x/
 
                     <div class="mt-4 h-6 w-full overflow-hidden rounded-full bg-gray-200" role="progressbar" aria-label="{{ __('Progress') }}" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="progress">
                         <div class="h-full rounded-full transition-transform duration-300 ease-in-out bg-stripe-overlay " :class="state === 'failed' || state === 'unavailable' ? 'bg-red-600' : 'bg-purple-500 animate-bg-slide'" :style="'width: ' + progress + '%'"></div>
+                    </div>
+                    <div class="mt-4" x-show="errors.length > 0" x-cloak>
+                        <p class="mb-1 text-xs font-semibold text-gray-700">{{ __('Error details: {error_message}', {'error_message':''}) }}</p>
+                        <pre class="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-gray-100 p-3 font-mono text-xs text-gray-800" tabindex="0" x-text="errors.join('\n\n')">{% if errors %}{{ errors|join("\n\n") }}{% endif %}</pre>
+                    </div>
+                    <div class="mt-4 flex justify-end" x-show="state === 'failed' || state === 'unavailable' || errors.length > 0" x-cloak>
+                        <button type="button" @click="window.location.reload()" class="rounded-md bg-white px-4 py-2 text-sm font-semibold text-gray-800 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">{{ __('Reload') }}</button>
                     </div>
                 </div>
             </div>

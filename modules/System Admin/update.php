@@ -116,6 +116,7 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/update.php') 
         'stageLabel'         => $updateProgressService->getStageLabel($updateProgress['stage']) ?? '',
         'message'            => $hasUpdateFailure ? __('Update failed. Check the server logs and try again, or update manually.') : '',
         'progress'           => $progress,
+        'errors'             => $hasUpdateFailure ? $updateProgressService->getErrors() : [],
         'unavailableMessage' => __('Could not connect to the GibbonEdu repository. Please wait a few minutes and try again, or update manually.'),
     ]);
 

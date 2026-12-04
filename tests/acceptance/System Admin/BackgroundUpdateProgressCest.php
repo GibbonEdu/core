@@ -57,6 +57,24 @@ class BackgroundUpdateProgressCest
         $I->see('Finalizing update…', '#updateProgress');
     }
 
+    public function failedDatabaseUpdateShowsItsSqlErrorsInTheModal(AcceptanceTester $I): void
+    {
+        $errors = ["ALTER TABLE `gibbonX` ADD `y` INT\nTable 'gibbonX' doesn't exist"];
+        $this->setProgress($I, 'database', 'installing', 'failed', 70, null, $errors);
+        $gibbonLogID = $this->createGibbonLog($I);
+        $I->loginAsAdmin();
+
+        $snapshot = $this->getProgressSnapshot($I, (string) $gibbonLogID);
+        $I->assertSame('failed', $snapshot['state']);
+        $I->assertSame($errors, $snapshot['errors']);
+
+        // The error block sits in the modal, and the page renders the same messages without script.
+        $I->amOnModulePage('System Admin', 'update.php');
+        $I->seeElement('#updateProgress pre');
+        $I->see("Table 'gibbonX' doesn't exist", '#updateProgress pre');
+        $I->see('Reload', '#updateProgress button');
+    }
+
     public function zeroPaddedGibbonLogIDIsAcceptedAndNormalized(AcceptanceTester $I): void
     {
         $this->setProgress($I, 'database', 'installing', 'working', 70);
@@ -306,7 +324,7 @@ class BackgroundUpdateProgressCest
     /**
      * @param int|null $updated Heartbeat Unix time. Defaults to now; pass null-like 0 to omit it.
      */
-    private function setProgress(AcceptanceTester $I, string $type, string $stage, string $status, int $progress, ?int $updated = null): void
+    private function setProgress(AcceptanceTester $I, string $type, string $stage, string $status, int $progress, ?int $updated = null, array $errors = []): void
     {
         $snapshot = [
             'type' => $type,
@@ -319,6 +337,9 @@ class BackgroundUpdateProgressCest
         // unless a test deliberately simulates an update that stopped reporting.
         if ($updated !== 0) {
             $snapshot['updated'] = $updated ?? time();
+        }
+        if ($errors !== []) {
+            $snapshot['errors'] = $errors;
         }
 
         $I->updateFromDatabase('gibbonSetting', [

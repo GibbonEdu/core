@@ -39,6 +39,9 @@ final class SystemUpdateProgress
     private const TYPES = ['file', 'database', 'restore', 'cuttingEdgeCheck'];
     private const STAGES = ['preparing', 'checking', 'upToDate', 'downloading', 'installing', 'restoring', 'finalizing'];
     private const STATUSES = ['idle', 'working', 'failed', 'complete'];
+    // Error details are shown in the update modal, so they are kept short
+    private const MAX_ERRORS = 20;
+    private const MAX_ERROR_LENGTH = 500;
 
     private const DEFAULT_SNAPSHOT = [
         'type' => null,
@@ -151,12 +154,12 @@ final class SystemUpdateProgress
         $this->assertProgress($progress);
 
         $snapshot = $this->get();
-        $this->write([
+        $this->write($this->withErrors([
             'type' => $snapshot['type'],
             'stage' => $stage,
             'status' => $status,
             'progress' => $progress,
-        ]);
+        ]));
     }
 
     /**
@@ -171,12 +174,82 @@ final class SystemUpdateProgress
         $this->assertAllowed($stage, self::STAGES);
 
         $snapshot = $this->get();
-        $this->write([
+        $this->write($this->withErrors([
             'type' => $snapshot['type'],
             'stage' => $stage,
             'status' => 'failed',
             'progress' => $snapshot['progress'],
-        ]);
+        ]));
+    }
+
+    /**
+     * Store the error messages from a failed update so the update page can show them.
+     * Messages are reduced to plain text, and only the first few are kept, each shortened.
+     *
+     * @param string[] $errors Messages as the updater reports them, which may contain HTML line breaks and tags.
+     * @return void
+     */
+    public function recordErrors(array $errors): void
+    {
+        $messages = [];
+        foreach ($errors as $error) {
+            $text = preg_replace('#<br\s*/?>#i', "\n", (string) $error) ?? (string) $error;
+            $text = trim(html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($text === '') {
+                continue;
+            }
+
+            $messages[] = mb_substr($text, 0, self::MAX_ERROR_LENGTH, 'UTF-8');
+            if (count($messages) === self::MAX_ERRORS) {
+                break;
+            }
+        }
+
+        $snapshot = $this->get();
+        $this->write($this->withErrors([
+            'type' => $snapshot['type'],
+            'stage' => $snapshot['stage'],
+            'status' => $snapshot['status'],
+            'progress' => $snapshot['progress'],
+        ], $messages));
+    }
+
+    /**
+     * Get the error messages stored with the current snapshot. Empty when there are none.
+     *
+     * @return string[]
+     */
+    public function getErrors(): array
+    {
+        $value = $this->settingGateway->getSettingByScope(self::SCOPE, self::NAME);
+        if (!is_string($value)) {
+            return [];
+        }
+
+        try {
+            $snapshot = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return [];
+        }
+
+        $errors = is_array($snapshot) ? ($snapshot['errors'] ?? []) : [];
+
+        return is_array($errors) ? array_values(array_filter($errors, 'is_string')) : [];
+    }
+
+    /**
+     * Add the stored or given error messages to a snapshot. The key is only added when there are messages,
+     * so snapshots without errors keep the same shape.
+     *
+     * @param array<string, mixed> $snapshot
+     * @param string[]|null $errors The messages to store. Null keeps the messages already stored.
+     * @return array<string, mixed>
+     */
+    private function withErrors(array $snapshot, ?array $errors = null): array
+    {
+        $errors ??= $this->getErrors();
+
+        return $errors === [] ? $snapshot : $snapshot + ['errors' => $errors];
     }
 
     /**
