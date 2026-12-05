@@ -95,6 +95,7 @@ v31.0.00
 
     Bug Fixes
         System: fixed uploaded user photos not being resized in User Admin
+        System: added a clear error message when uploaded files exceed the server's post_max_size
         System: fixed handling of array values in localeFriendlySort method in DatabaseFormFactory
         System: renamed ca_CA locale to ca_ES and updated locale files
         System: fixed the Docker development environment and test scripts failing on Windows hosts
