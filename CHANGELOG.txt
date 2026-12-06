@@ -99,6 +99,7 @@ v31.0.00
         System: fixed uploaded user photos not being resized in User Admin
         System: fixed handling of array values in localeFriendlySort method in DatabaseFormFactory
         System: renamed ca_CA locale to ca_ES and updated locale files
+        System: updated outdated country names, such as Swaziland to Eswatini, and the values already saved with them
         System: fixed the Docker development environment and test scripts failing on Windows hosts
         System: refactored the forms and code in *_ajax_alarm*Process.php files
         System: fixed handling of log filters and stored log details

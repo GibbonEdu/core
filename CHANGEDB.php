@@ -488,4 +488,12 @@ INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description
 INSERT IGNORE INTO `gibbonAction` (`gibbonModuleID`, `name`, `precedence`, `category`, `description`, `URLList`, `entryURL`, `defaultPermissionAdmin`, `defaultPermissionTeacher`, `defaultPermissionStudent`, `defaultPermissionParent`, `defaultPermissionSupport`, `categoryPermissionStaff`, `categoryPermissionStudent`, `categoryPermissionParent`, `categoryPermissionOther`, `menuShow`, `entrySidebar`) VALUES ((SELECT gibbonModuleID FROM gibbonModule WHERE name='Form Groups'), 'View Form Groups_my', 0, 'Form Groups', 'View form groups the user is related to.', 'formGroups.php,formGroups_details.php', 'formGroups.php', 'Y', 'Y', 'Y', 'N', 'Y', 'Y', 'Y', 'N', 'N', 'Y', 'Y');end
 INSERT IGNORE INTO `gibbonPermission` (`gibbonRoleID`, `gibbonActionID`) VALUES (001, (SELECT gibbonActionID FROM gibbonAction WHERE name='View Form Groups_my' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Form Groups')));end
 INSERT IGNORE INTO `gibbonPermission` (`gibbonRoleID`, `gibbonActionID`) VALUES (002, (SELECT gibbonActionID FROM gibbonAction WHERE name='View Form Groups_my' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Form Groups')));end
+UPDATE `gibbonCountry` SET `printable_name` = 'Eswatini' WHERE `printable_name` = 'Swaziland';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Türkiye' WHERE `printable_name` = 'Turkey';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Czechia' WHERE `printable_name` = 'Czech Republic';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Cabo Verde' WHERE `printable_name` = 'Cape Verde';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Serbia' WHERE `printable_name` = 'Serbia, Republic of';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Réunion' WHERE `printable_name` = 'Reunion';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Heard Island and McDonald Islands' WHERE `printable_name` = 'Heard Island and Mcdonald Islands';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Virgin Islands, U.S.' WHERE `printable_name` = 'Virgin Islands, U.s.';end
 ";
