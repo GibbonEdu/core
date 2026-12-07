@@ -116,7 +116,7 @@ class Sandbox
     {
         $policy = new SecurityPolicy(
             allowedTags: ['if', 'for', 'set', 'with'],
-            allowedFilters: ['abs','capitalize','country_name','currency_name','currency_symbol','date','date_modify','default','escape','first','format','format_currency','format_date','format_datetime','format_number','format_time','join','keys','language_name','last','length','locale_name','lower','merge','nl2br','number_format','replace','round','slug','spaceless','split','title','trim','upper','url_encode'],
+            allowedFilters: ['abs','capitalize','country_name','currency_name','currency_symbol','date','date_modify','default','escape','first','format','format_currency','format_date','format_datetime','format_number','format_time','join','keys','language_name','last','length','locale_name','lower','merge','nl2br','number_format','raw','replace','round','slug','spaceless','split','title','trim','upper','url_encode'],
             allowedFunctions: ['range','date','random','min','max','cycle'],
         );
         $policy->setStrict(true);

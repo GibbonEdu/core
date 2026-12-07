@@ -43,6 +43,7 @@ v30.0.04
 
     Bug Fixes
         Admissions: fixed family fields when an account has a family but no person
+        User Admin: fixed password reset so a request runs from the reset form and repeat requests get the same result
 
 v30.0.03
 --------
