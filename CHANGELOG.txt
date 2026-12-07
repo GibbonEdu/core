@@ -28,6 +28,7 @@ v30.0.05
         System: email templates can no longer use the raw filter, use the new sanitize_html filter to output HTML from a variable (existing templates are updated automatically)
     
     Bug Fixes
+        Admissions: improved checks for family selection on admissions accounts
         System: fixed process scripts so they cannot be opened as a page, and bulk and single-field requests use the same form check
 
 
