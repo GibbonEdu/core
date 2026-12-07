@@ -175,10 +175,10 @@ class BackgroundUpdateProgressCest
             $I->amOnPage($url.'?type=regularRelease');
             $I->seeInCurrentUrl('return=error3');
 
-            // A single field passes gibbon.php without a token check, so the action itself refuses it.
+            // A single field is refused by gibbon.php without a token check
             $I->amOnModulePage('System Admin', 'update.php');
             $I->sendAjaxPostRequest($url, ['confirm' => 'Y']);
-            $I->seeInCurrentUrl('return=error3');
+            $I->seeInCurrentUrl('return=error9');
 
             // The form fields without a token reach the shared CSRF check and are refused there.
             $I->amOnModulePage('System Admin', 'update.php');
