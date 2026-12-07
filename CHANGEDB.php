@@ -1066,3 +1066,21 @@ $sql[$count][1] = "";
 ++$count;
 $sql[$count][0] = '30.0.03';
 $sql[$count][1] = "";
+
+//v30.0.04
+++$count;
+$sql[$count][0] = '30.0.04';
+$sql[$count][1] = "
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'fileUpdater', 'File Updater Status', 'Tracks the current stage of the file updater.', 'idle');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'fileUpdaterBackup', 'File Updater Backup', 'Version number of the previous installed version.', '');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'backgroundUpdateProgress', 'Background Update Progress', '', '');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'cuttingEdgeCommit', 'Cutting Edge Commit', 'The GitHub commit of the installed Cutting Edge code, used to check for newer commits on the same version. Blank means unknown.', '');end
+";
+
+//v30.0.05
+++$count;
+$sql[$count][0] = '30.0.05';
+$sql[$count][1] = "
+ALTER TABLE `gibbonPersonReset` MODIFY `key` varchar(64) NOT NULL;end
+UPDATE `gibbonPersonReset` SET `key`=SHA2(`key`, 256) WHERE CHAR_LENGTH(`key`) < 64;end
+";
