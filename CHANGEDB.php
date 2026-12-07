@@ -1083,4 +1083,5 @@ $sql[$count][0] = '30.0.05';
 $sql[$count][1] = "
 ALTER TABLE `gibbonPersonReset` MODIFY `key` varchar(64) NOT NULL;end
 UPDATE `gibbonPersonReset` SET `key`=SHA2(`key`, 256) WHERE CHAR_LENGTH(`key`) < 64;end
+UPDATE `gibbonEmailTemplate` SET `templateSubject`=REPLACE(REPLACE(`templateSubject`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html'), `templateBody`=REPLACE(REPLACE(`templateBody`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html') WHERE `templateSubject` LIKE '%raw%' OR `templateBody` LIKE '%raw%';end
 ";
