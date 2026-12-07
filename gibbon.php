@@ -150,7 +150,11 @@ $_GET = $validator->sanitizeUrlParams($_GET);
 $tokenHandler = $container->get(TokenHandler::class);
 
 // Check for CSRF token and nonce when posting any form
-if (!empty($_POST) && count($_POST) > 1 && stripos($_SERVER['PHP_SELF'], 'Process.php') !== false) {
+$scriptName = basename($_SERVER['PHP_SELF'] ?? '');
+$isProcessScript = (bool) preg_match('/process(bulk)?(exportcontents)?\.php$/i', $scriptName);
+$isBulkExport = (bool) preg_match('/processbulk\.php$/i', $scriptName) && (($_POST['action'] ?? '') === 'export');
+
+if (!empty($_POST) && $isProcessScript) {
 
     $referrer = (new Url($_SERVER['HTTP_REFERER']));
     $origin = Url::fromHandlerRoute('index.php')->withAbsoluteUrl();
@@ -167,7 +171,7 @@ if (!empty($_POST) && count($_POST) > 1 && stripos($_SERVER['PHP_SELF'], 'Proces
     }
 
     // Validate nonce
-    if (!$tokenHandler->validateNonce()) {
+    if (!$isBulkExport && !$tokenHandler->validateNonce()) {
         header("Location: {$URL->withReturn('error10')}");
         exit;
     }
