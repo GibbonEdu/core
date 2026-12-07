@@ -48,31 +48,32 @@ if (isActionAccessible($guid, $connection2, '/modules/Behaviour/behaviour_manage
             header("Location: {$URL}");
         } else {
             $behaviourGateway = $container->get(BehaviourGateway::class);
-            $row = [];
-            if ($highestAction == 'Manage Behaviour Records_all') {
-                $row = $behaviourGateway->getBehaviourDetails($session->get('gibbonSchoolYearID'), $gibbonBehaviourID);
-            } elseif ($highestAction == 'Manage Behaviour Records_my') {
-                $row = $behaviourGateway->getBehaviourDetailsByCreator($session->get('gibbonSchoolYearID'), $gibbonBehaviourID, $session->get('gibbonPersonID'));
+            $record = [];
+            if ($highestAction == 'Manage Behaviour Records_all' || $highestAction == 'Manage Behaviour Records_my') {
+                $data = ['gibbonBehaviourID' => $gibbonBehaviourID, 'gibbonSchoolYearID' => $session->get('gibbonSchoolYearID')];
+
+                if ($highestAction == 'Manage Behaviour Records_my') {
+                    $data['gibbonPersonIDCreator'] = $session->get('gibbonPersonID');
+                }
+
+                $record = $behaviourGateway->selectBy($data)->fetch();
             }
 
-            if (empty($row)) {
+            if (empty($record)) {
                 $URL .= '&return=error2';
                 header("Location: {$URL}");
             } else {
-                //Write to database
-                try {
-                    $data = array('gibbonBehaviourID' => $gibbonBehaviourID);
-                    $sql = 'DELETE FROM gibbonBehaviour WHERE gibbonBehaviourID=:gibbonBehaviourID';
-                    $result = $connection2->prepare($sql);
-                    $result->execute($data);
-                } catch (PDOException $e) {
+                // Write to database
+                $deleted = $behaviourGateway->delete($gibbonBehaviourID);
+
+                if (!$deleted) {
                     $URL .= '&return=error2';
                     header("Location: {$URL}");
                     exit();
                 }
 
                 // ALERTS: possible change to Behaviour alert status, recalculate alerts
-                $container->get(Alert::class)->recalculateAlerts($row['gibbonPersonID']);
+                $container->get(Alert::class)->recalculateAlerts($record['gibbonPersonID']);
 
                 $URLDelete = $URLDelete.'&return=success0';
                 header("Location: {$URLDelete}");
