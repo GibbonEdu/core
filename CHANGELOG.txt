@@ -57,6 +57,7 @@ v31.0.00
         Attendance: added Class as a target option for Set Future Absence
         Attendance: improved the display of attendance counts when attendance is not yet taken
         Behaviour: added settings to control which behaviour types are enabled
+        Behaviour: added Follow Up to expandable comment in Staff Dashboard Behaviour table
         Calendar: switched default sorting of Manage Events to newest first
         Calendar: remove future absence when deleting participant or editing the date
         Data Updater: added a new notification event to notify if any flagged personal field has been updated
