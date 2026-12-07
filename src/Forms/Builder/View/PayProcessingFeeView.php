@@ -78,7 +78,7 @@ class PayProcessingFeeView extends AbstractFormView
         if ($formData->hasResult('gibbonPaymentIDProcess')) {
             $col->addContent(Format::alert($messages[Payment::RETURN_SUCCESS], 'success'));
         } else {
-            $return = $formData->getResult($this->getResultName());
+            $return = (string) $formData->getResult($this->getResultName());
             $col->addContent(Format::alert($messages[$return] ?? $messages[Payment::RETURN_INCOMPLETE], stripos($return, 'error') !== false ? 'error' : 'warning'));
         }
     }

@@ -136,6 +136,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full_
         } else {
             $fileMetaData = $fileUploader->getFileMetaData($attachment);
         }
+    } elseif ($type == 'None') {
+        $type = 'Link';
+        $attachment = '';
     } else {
         $URL .= '&return=error2';
         header("Location: {$URL}");

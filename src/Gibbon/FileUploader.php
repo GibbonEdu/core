@@ -298,7 +298,9 @@ class FileUploader
      */
     public function resizeImage($sourcePath, $destPath, $maxSize = 1024, $quality = 80, $zoom = 100, $focalX = 50, $focalY = 50)
     {
-        $extension = mb_substr(mb_strrchr(strtolower($sourcePath), '.'), 1);
+        // Use the file name only: temp paths can contain dots in folder names
+        // (e.g. /home/123.cloudwaysapps.com/app/tmp/phpAbC123)
+        $extension = strtolower(pathinfo($sourcePath, PATHINFO_EXTENSION));
         if (!empty($extension) && !in_array($extension, $this->getFileExtensions('Graphics/Design'))) {
             return $sourcePath;
         }
@@ -316,13 +318,16 @@ class FileUploader
             return $sourcePath;
         }
 
+        $originalSourcePath = $sourcePath;
+
         // If the extension is empty for a temporary file, detect the image type and assign the correct extension
         if (empty($extension)) {
 
             $mimeToExtension = [
-                'IMAGETYPE_JPEG' => 'jpg',
-                'IMAGETYPE_PNG' => 'png',
-                'IMAGETYPE_GIF' => 'gif',
+                IMAGETYPE_JPEG => 'jpg',
+                IMAGETYPE_PNG  => 'png',
+                IMAGETYPE_GIF  => 'gif',
+                IMAGETYPE_WEBP => 'webp',
             ];
 
             $mimeType = $imageInfo[2];
@@ -365,7 +370,7 @@ class FileUploader
         if ($srcWidth > $maxWidth) {
             $newRatio = $maxWidth / $srcWidth;
             $destWidth = $maxWidth;
-            $destWidth = $srcHeight * $newRatio;
+            $destHeight = $srcHeight * $newRatio;
         }
         if ($srcHeight > $maxHeight) {
             $newRatio = $maxHeight / $srcHeight;
@@ -383,6 +388,7 @@ class FileUploader
         }
 
         // Create and output the image
+        $resized = false;
         if ($src = imagecreatefromstring(file_get_contents($sourcePath))) {
             
             $destWidth = (int)round($destWidth);
@@ -399,7 +405,7 @@ class FileUploader
             // Handle Exif rotation
             if (function_exists('exif_read_data')) {
                 $imageType = exif_imagetype($sourcePath);
-                $exif = $imageType <= 3 ? exif_read_data($sourcePath) : [];
+                $exif = $imageType <= 3 ? @exif_read_data($sourcePath) : [];
                 if (!empty($exif['Orientation'])) {
                     switch ($exif['Orientation']) {
                         case 3:
@@ -420,17 +426,24 @@ class FileUploader
             }
 
             if ($extension == 'png') {
-                imagepng($dst, $destPath);
+                $resized = imagepng($dst, $destPath);
             } else {
-                imagejpeg($dst, $destPath, $quality);
+                $resized = imagejpeg($dst, $destPath, $quality);
             }
 
             if ($src) imagedestroy($src);
             if ($dst) imagedestroy($dst);
         }
 
+        // Tidy up the temporary copy: if the resized image was written to the
+        // original location (source == dest), discard the copy; otherwise put
+        // the original file back where it was.
         if (isset($tempPath)) {
-            rename($sourcePath, str_replace('.' . $extension, '', $sourcePath));
+            if ($resized && $destPath === $originalSourcePath && $tempPath !== $destPath) {
+                unlink($tempPath);
+            } else {
+                rename($tempPath, $originalSourcePath);
+            }
         }
 
         return $destPath;

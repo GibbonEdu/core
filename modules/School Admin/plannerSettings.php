@@ -68,6 +68,10 @@ if (isActionAccessible($guid, $connection2, '/modules/School Admin/plannerSettin
     $row = $form->addRow();
         $row->addLabel($setting['name'], __($setting['nameDisplay']))->description(__($setting['description']));
         $row->addTextField($setting['name'])->required()->setValue($setting['value']);
+    $setting = $settingGateway->getSettingByScope('Planner', 'timetableShowAdHocLessons', true);
+    $row = $form->addRow();
+        $row->addLabel($setting['name'], __($setting['nameDisplay']))->description(__($setting['description']));
+        $row->addYesNo($setting['name'])->required()->selected($setting['value']);
 
     $form->addRow()->addHeading('Access Settings', __('Access Settings'));
 
