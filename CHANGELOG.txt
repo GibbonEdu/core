@@ -129,6 +129,7 @@ v31.0.00
         Timetable: fixed incorrect Staff Cover information for activity cover on the timetable
         Timetable: fixed calendar export so it uses the current user
         Timetable Admin: fixed error preventing the copy of courses to next year
+        Timetable Admin: fixed Sync Course Enrolment creating duplicate class enrolments for students repeating a year group
         Admissions: fixed Home Address (Country) not being translated when displaying application form data
 
 v30.0.05
