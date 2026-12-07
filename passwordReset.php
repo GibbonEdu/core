@@ -26,11 +26,9 @@ use Gibbon\Domain\User\PersonResetGateway;
 
 $page->breadcrumbs->add(__('Password Reset'));
 
-$email = $_GET['email'] ?? '';
 $page->return->addReturns([
     'error0'   => __('Email address not set.'),
     'error4'   => __('Your request failed due to incorrect, non-existent or non-unique email address or username.'),
-    'error3'   => __('Email failed to send to {email}', ['email' => htmlPrep(is_string($email) ? $email : '')]),
     'error5'   => __('Your request failed due to non-matching passwords.'),
     'error6'   => __('Your request failed because your password does not meet the minimum requirements for strength.'),
     'error7'   => __('Your request failed because your new password is the same as your current password.'),
@@ -72,20 +70,17 @@ else {
     $_GET = $validator->sanitize($_GET);
 
     //Get URL parameters
-    $input = $_GET['input'] ?? null;
-    $key = (!empty($_GET['key']) ? $_GET['key'] : null);
-    $gibbonPersonResetID = (!empty($_GET['gibbonPersonResetID']) ? $_GET['gibbonPersonResetID'] : null);
+    $input = is_string($_GET['input'] ?? null) ? $_GET['input'] : null;
+    $key = (!empty($_GET['key']) && is_string($_GET['key']) ? $_GET['key'] : null);
+    $gibbonPersonResetID = (!empty($_GET['gibbonPersonResetID']) && is_string($_GET['gibbonPersonResetID']) ? $_GET['gibbonPersonResetID'] : null);
     $step = 2;
 
     $urlParams = compact('input', 'key', 'gibbonPersonResetID', 'step');
 
     //Verify authenticity of this request and check it is fresh (within 48 hours)
-    $reset = $container->get(PersonResetGateway::class)->getByID($gibbonPersonResetID);
-    $fresh = !empty($reset)
-        && hash_equals((string) ($reset['key'] ?? ''), (string) $key)
-        && strtotime((string) ($reset['timestamp'] ?? '')) >= strtotime('-2 days');
+    $reset = $container->get(PersonResetGateway::class)->getValidReset($gibbonPersonResetID, $key);
 
-    if (!$fresh) {
+    if (empty($reset)) {
         $page->addError(__('Your reset request is invalid: you may not proceed.'));
     } else {
         echo "<div class='success'>";

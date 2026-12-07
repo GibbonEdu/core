@@ -38,4 +38,52 @@ class PersonResetGateway extends QueryableGateway
     private static $primaryKey = 'gibbonPersonResetID';
 
     private static $searchableColumns = [];
+
+    /**
+     * Gets a reset request only if the key matches and the request is still fresh.
+     *
+     * Freshness is checked in SQL with NOW() so it uses the same clock and timezone as the
+     * stored timestamp. The key is compared in PHP with hash_equals() to avoid a timing leak.
+     *
+     * @param mixed $gibbonPersonResetID
+     * @param mixed $key
+     * @param int $days Number of days a request stays valid.
+     * @return array The reset record, or an empty array if it is missing, stale or the key is wrong.
+     */
+    public function getValidReset($gibbonPersonResetID, $key, int $days = 2): array
+    {
+        if (!is_scalar($gibbonPersonResetID) || !is_string($key) || $gibbonPersonResetID === '' || $key === '') {
+            return [];
+        }
+
+        $data = ['gibbonPersonResetID' => $gibbonPersonResetID, 'days' => $days];
+        $sql = "SELECT * FROM gibbonPersonReset
+                WHERE gibbonPersonResetID=:gibbonPersonResetID
+                AND timestamp > DATE_SUB(NOW(), INTERVAL :days DAY)";
+
+        $reset = $this->db()->selectOne($sql, $data);
+
+        if (empty($reset) || !hash_equals((string) $reset['key'], $key)) {
+            return [];
+        }
+
+        return $reset;
+    }
+
+    /**
+     * Checks if a person has a reset request created within the last number of minutes.
+     *
+     * @param string|int $gibbonPersonID
+     * @param int $minutes
+     * @return bool
+     */
+    public function hasRecentResetByPerson($gibbonPersonID, int $minutes = 5): bool
+    {
+        $data = ['gibbonPersonID' => $gibbonPersonID, 'minutes' => $minutes];
+        $sql = "SELECT COUNT(*) FROM gibbonPersonReset
+                WHERE gibbonPersonID=:gibbonPersonID
+                AND timestamp >= DATE_SUB(NOW(), INTERVAL :minutes MINUTE)";
+
+        return (int) $this->db()->selectOne($sql, $data) > 0;
+    }
 }

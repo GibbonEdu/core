@@ -44,9 +44,11 @@ if (count($_POST) <= 1) {
     exit;
 }
 
-$input = $step == 1
-    ? filter_var(trim($_POST['email'] ?? ''), FILTER_SANITIZE_EMAIL)
-    : trim($_GET['input'] ?? '');
+// Only accept plain strings from the request, anything else is treated as blank
+$input = $step == 1 ? ($_POST['email'] ?? '') : ($_GET['input'] ?? '');
+$input = is_string($input) ? trim($input) : '';
+$input = $step == 1 ? filter_var($input, FILTER_SANITIZE_EMAIL) : $input;
+
 $URL = $URL->withQueryParam('email', $input);
 
 if ($input == '' or ($step != 1 and $step != 2)) {
@@ -59,23 +61,42 @@ $roleGateway = $container->get(RoleGateway::class);
 $resetGateway = $container->get(PersonResetGateway::class);
 $logGateway = $container->get(LogGateway::class);
 
-if ($step == 1) {
+if ($step == 1) { //This is the request phase
+    // Respond with the same message whether or not the account exists, and before doing any
+    // work, so the response and the time it takes cannot be used to find valid accounts.
+    // The request is then processed after the browser has been redirected.
+    header("Location: {$URL->withReturn('success0')}");
+    header('Connection: close');
+    header('Content-Length: 0');
+
+    session_write_close();
+    ignore_user_abort(true);
+    while (ob_get_level() > 0) {
+        ob_end_flush();
+    }
+    flush();
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    }
+
     try {
         $matches = $userGateway->selectLoginDetailsByUsername($input)->fetchAll();
     } catch (PDOException $e) {
-        header("Location: {$URL->withReturn('error2')}");
-        exit();
+        exit;
     }
 
-    $person = count($matches) == 1 ? $matches[0] : [];
+    // Only send an email to a single, active account that is allowed to log in
+    if (count($matches) != 1) {
+        exit;
+    }
 
-    $canSend = count($matches) == 1
-        && !empty($person['email'])
-        && ($person['canLogin'] ?? '') == 'Y'
-        && (empty($person['canLoginRole']) || $person['canLoginRole'] == 'Y');
+    $person = $matches[0];
 
-    if (!$canSend) {
-        header("Location: {$URL->withReturn('success0')}");
+    if (empty($person['email']) || ($person['canLogin'] ?? '') != 'Y') {
+        exit;
+    }
+
+    if (!empty($person['canLoginRole']) && $person['canLoginRole'] != 'Y') {
         exit;
     }
 
@@ -85,193 +106,182 @@ if ($step == 1) {
     $preferredName = $person['preferredName'];
     $surname = $person['surname'];
 
-    $recentReset = false;
-    foreach ($resetGateway->selectBy(['gibbonPersonID' => $gibbonPersonID]) as $reset) {
-        if (!empty($reset['timestamp']) && strtotime($reset['timestamp']) >= strtotime('-5 minutes')) {
-            $recentReset = true;
-            break;
-        }
-    }
-    
-    if ($recentReset) {
-        header("Location: {$URL->withReturn('success0')}");
+    // Limit repeat requests for the same account
+    if ($resetGateway->hasRecentResetByPerson($gibbonPersonID, 5)) {
         exit;
     }
 
-    $ip = substr($_SERVER['REMOTE_ADDR'] ?? '', 0, 15);
-    $addressCount = 0;
+    // Limit the number of emails sent from the same address
+    $recentEmails = $logGateway->countRecentByIPAndTitle($_SERVER['REMOTE_ADDR'] ?? '', [
+        'User - Forgot Password Request Initiated',
+        'User - Forgot Password Request Email Failed',
+    ], 60);
 
-    if ($ip !== '') {
-        $criteria = $logGateway->newQueryCriteria()
-            ->filterBy('ip', $ip)
-            ->filterBy('title', 'User - Forgot Password Request Initiated')
-            ->filterBy('startDate', date('Y-m-d H:i:s', strtotime('-60 minutes')))
-            ->pageSize(1);
-        $addressCount = $logGateway->queryLogs($criteria, $session->get('gibbonSchoolYearID'))->getResultCount();
-    }
-
-    if ($addressCount >= 100) {
-        header("Location: {$URL->withReturn('success0')}");
+    if ($recentEmails >= 100) {
         exit;
     }
 
-            //Generate key
-            $key = bin2hex(random_bytes(20));
+    // Generate key
+    $key = bin2hex(random_bytes(20));
 
-            $resetGateway->deleteWhere(['gibbonPersonID' => $gibbonPersonID]);
+    // Replace any other requests for this user, and insert the new key
+    try {
+        $resetGateway->deleteWhere(['gibbonPersonID' => $gibbonPersonID]);
+        $gibbonPersonResetID = str_pad($resetGateway->insert(['gibbonPersonID' => $gibbonPersonID, 'key' => $key]), 12, '0', STR_PAD_LEFT);
+    } catch (PDOException $e) {
+        exit;
+    }
 
-            //Insert key record
-            try {
-                $gibbonPersonResetID = str_pad($resetGateway->insert(['gibbonPersonID' => $gibbonPersonID, 'key' => $key,]), 12, '0', STR_PAD_LEFT);
-            } catch (PDOException $e) {
-                header("Location: {$URL->withReturn('error2')}");
-                exit();
-            }
+    // Send email
+    $subject = $session->get('organisationNameShort').' '.__('Gibbon Password Reset');
+    $body = sprintf(__('A password reset request has been initiated for account %1$s, which is registered to this email address.%2$sIf you did not initiate this request, please ignore this email.%2$sIf you do wish to reset your password, please use the link below to access the reset form:%2$s%3$s%2$s%4$s'), $username, "\n\n", '', '');
 
-            //Send email
-            $subject = $session->get('organisationNameShort').' '.__('Gibbon Password Reset');
-            $body = sprintf(__('A password reset request has been initiated for account %1$s, which is registered to this email address.%2$sIf you did not initiate this request, please ignore this email.%2$sIf you do wish to reset your password, please use the link below to access the reset form:%2$s%3$s%2$s%4$s'), $username, "\n\n", '', '');
+    $mail = $container->get(Mailer::class);
+    $mail->AddAddress($email);
+    if ($session->exists('organisationEmail') && $session->get('organisationEmail') != '') {
+        $mail->SetFrom($session->get('organisationEmail'), $session->get('organisationName'));
+    } else {
+        $mail->SetFrom($session->get('organisationAdministratorEmail'), $session->get('organisationName'));
+    }
+    $mail->Subject = $subject;
+    $mail->renderBody('mail/email.twig.html', [
+        'title'  => __('Password Reset'),
+        'body'   => nl2br(trim($body, "\n")),
+        'button' => [
+            'url'  => Url::fromRoute('passwordReset')->withAbsoluteUrl()->withQueryParams([
+                'input' => $input,
+                'step' => 2,
+                'gibbonPersonResetID' => $gibbonPersonResetID,
+                'key' => $key,
+            ]),
+            'external' => true,
+            'text' => __('Click Here'),
+        ],
+    ]);
 
-            $mail = $container->get(Mailer::class);
-            $mail->AddAddress($email);
+    $details = [
+        'gibbonPersonID' => $gibbonPersonID,
+        'name' => Format::name('', $preferredName, $surname, 'Staff', false, true),
+        'IPAddress' => $_SERVER['REMOTE_ADDR'],
+    ];
 
-            if ($session->exists('organisationEmail') && $session->get('organisationEmail') != '') {
-                $mail->SetFrom($session->get('organisationEmail'), $session->get('organisationName'));
-            } else {
-                $mail->SetFrom($session->get('organisationAdministratorEmail'), $session->get('organisationName'));
-            }
+    try {
+        $sent = $mail->Send();
+    } catch (Throwable $e) {
+        $sent = false;
+    }
 
-            $mail->Subject = $subject;
-            $mail->renderBody('mail/email.twig.html', [
-                'title'  => __('Password Reset'),
-                'body'   => nl2br(trim($body, "\n")),
-                'button' => [
-                    'url'  => Url::fromRoute('passwordReset')->withAbsoluteUrl()->withQueryParams([
-                        'input' => $input,
-                        'step' => 2,
-                        'gibbonPersonResetID' => $gibbonPersonResetID,
-                        'key' => $key,
-                    ]),
-                    'external' => true,
-                    'text' => __('Click Here'),
-                ],
-            ]);
+    if ($sent) {
+        // Log this password reset request
+        $logGateway->addLog($session->get('gibbonSchoolYearID'), 'User Admin', null, 'User - Forgot Password Request Initiated', $details, $_SERVER['REMOTE_ADDR']);
+        exit;
+    }
 
-            $details = [
-                'gibbonPersonID' => $gibbonPersonID,
-                'name' => Format::name('', $preferredName, $surname, 'Staff', false, true),
-                'IPAddress' => $_SERVER['REMOTE_ADDR'],
-            ];
-
-            if ($mail->Send()) {
-                // Log this password reset request
-                $logGateway->addLog($session->get('gibbonSchoolYearID'), 'User Admin', null, 'User - Forgot Password Request Initiated', $details, $_SERVER['REMOTE_ADDR']);
-
-                header("Location: {$URL->withReturn('success0')}");
-                exit;
-            } else {
-                $logGateway->addLog($session->get('gibbonSchoolYearID'), 'User Admin', null, 'User - Forgot Password Request Email Failed', $details, $_SERVER['REMOTE_ADDR']);
-                $resetGateway->deleteWhere(['gibbonPersonID' => $gibbonPersonID]);
-
-                header("Location: {$URL->withReturn('error3')}");
-                exit;
-            }
-} else { //This is the confirmation/reset phase
-            //Get URL parameters
-        	$key = $_GET['key'] ?? '';
-        	$gibbonPersonResetID = $_GET['gibbonPersonResetID'] ?? '';
-
-        	//Verify authenticity of this request and check it is fresh (within 48 hours)
-            $reset = $resetGateway->getByID($gibbonPersonResetID);
-            $fresh = !empty($reset)
-                && hash_equals((string) ($reset['key'] ?? ''), (string) $key)
-                && strtotime((string) ($reset['timestamp'] ?? '')) >= strtotime('-2 days');
-
-        	if (!$fresh) {
-                header("Location: {$URL->withReturn('error2')}");
-                exit();
-        	} else {
-                $gibbonPersonID = $reset['gibbonPersonID'];
-
-                $person = $userGateway->getByID($gibbonPersonID, ['gibbonPersonID', 'preferredName', 'surname', 'canLogin', 'gibbonRoleIDPrimary', 'status', 'passwordStrong', 'passwordStrongSalt']);
-                if (($person['status'] ?? '') != 'Full') {
-                    $person = [];
-                }
-
-                $role = !empty($person['gibbonRoleIDPrimary']) ? $roleGateway->getRoleByID($person['gibbonRoleIDPrimary']) : [];
-
-                if (empty($person)) {
-                    header("Location: {$URL->withReturn('error4')}");
-                    exit;
-                }
-                if (($person['canLogin'] ?? '') != 'Y') {
-                    header("Location: {$URL->withReturn('fail2')}");
-                    exit;
-                }
-                if (!empty($role['canLoginRole']) && $role['canLoginRole'] != 'Y') {
-                    header("Location: {$URL->withReturn('fail9')}");
-                    exit;
-                }
-
-                $preferredName = $person['preferredName'];
-                $surname = $person['surname'];
-                $passwordNew = $_POST['passwordNew'] ?? '';
-                $passwordConfirm = $_POST['passwordConfirm'] ?? '';
-
-                //Check passwords are not blank
-                if ($passwordNew == '' or $passwordConfirm == '') {
-                    header("Location: {$URL->withReturn('error1')}");
-                    exit();
-                } else {
-                    //Check that new password is not same as old password
-                    if (hash_equals((string) ($person['passwordStrong'] ?? ''), hash('sha256', ($person['passwordStrongSalt'] ?? '').$passwordNew))) {
-                        header("Location: {$URL->withReturn('error7')}");
-                        exit();
-                    } else {
-                        /** @var PasswordPolicy */
-                        $passwordPolicies = $container->get(PasswordPolicy::class);
-
-                        //Check strength of password
-                        if (!$passwordPolicies->validate($passwordNew)) {
-                            header("Location: {$URL->withReturn('error6')}");
-                            exit();
-                        } else {
-                            //Check new passwords match
-                            if ($passwordNew != $passwordConfirm) {
-                                header("Location: {$URL->withReturn('error5')}");
-                                exit();
-                            } else {
-                                //Update password
-                                $salt = getSalt();
-                                $passwordStrong = hash('sha256', $salt.$passwordNew);
-                                try {
-                                    $userGateway->update($gibbonPersonID, [
-                                        'passwordStrong' => $passwordStrong,
-                                        'passwordStrongSalt' => $salt,
-                                        'passwordForceReset' => 'N',
-                                        'failCount' => 0,
-                                    ]);
-                                } catch (PDOException $e) {
-                                    header("Location: {$URL->withReturn('error2')}");
-                                    exit();
-                                }
-
-                                $resetGateway->deleteWhere(['gibbonPersonID' => $gibbonPersonID]);
-
-                                // Log this password change
-                                $details = [
-                                    'gibbonPersonID' => $gibbonPersonID,
-                                    'name' => Format::name('', $preferredName, $surname, 'Staff', false, true),
-                                    'IPAddress' => $_SERVER['REMOTE_ADDR'],
-                                ];
-                                $logGateway->addLog($session->get('gibbonSchoolYearID'), 'User Admin', null, 'User - Password Changed Through Forgot Password', $details, $_SERVER['REMOTE_ADDR']);
-
-                                //Return
-                header("Location: {$URL->withReturn('success1')}");
-                exit();
-                            }
-                        }
-                    }
-                }
-            }
+    // The user has already been told to check their email, so record the failure in the log and remove the unused key
+    $logGateway->addLog($session->get('gibbonSchoolYearID'), 'User Admin', null, 'User - Forgot Password Request Email Failed', $details, $_SERVER['REMOTE_ADDR']);
+    $resetGateway->deleteWhere(['gibbonPersonID' => $gibbonPersonID]);
+    exit;
 }
+
+// This is the confirmation/reset phase
+$key = $_GET['key'] ?? '';
+$gibbonPersonResetID = $_GET['gibbonPersonResetID'] ?? '';
+
+// Verify authenticity of this request and check it is fresh (within 48 hours)
+$reset = $resetGateway->getValidReset($gibbonPersonResetID, $key);
+
+if (empty($reset)) {
+    header("Location: {$URL->withReturn('error2')}");
+    exit;
+}
+
+// Errors with the new password return to the reset form, so the same link can be used again
+$URLForm = Url::fromRoute('passwordReset')->withQueryParams([
+    'input' => $input,
+    'step' => 2,
+    'gibbonPersonResetID' => $gibbonPersonResetID,
+    'key' => $key,
+]);
+
+$gibbonPersonID = $reset['gibbonPersonID'];
+$person = $userGateway->getByID($gibbonPersonID, ['gibbonPersonID', 'preferredName', 'surname', 'canLogin', 'gibbonRoleIDPrimary', 'status', 'passwordStrong', 'passwordStrongSalt']);
+
+if (empty($person) || ($person['status'] ?? '') != 'Full') {
+    header("Location: {$URL->withReturn('error4')}");
+    exit;
+}
+
+if (($person['canLogin'] ?? '') != 'Y') {
+    header("Location: {$URL->withReturn('fail2')}");
+    exit;
+}
+
+$role = !empty($person['gibbonRoleIDPrimary']) ? $roleGateway->getRoleByID($person['gibbonRoleIDPrimary']) : [];
+
+if (!empty($role['canLoginRole']) && $role['canLoginRole'] != 'Y') {
+    header("Location: {$URL->withReturn('fail9')}");
+    exit;
+}
+
+$passwordNew = $_POST['passwordNew'] ?? '';
+$passwordConfirm = $_POST['passwordConfirm'] ?? '';
+$passwordNew = is_string($passwordNew) ? $passwordNew : '';
+$passwordConfirm = is_string($passwordConfirm) ? $passwordConfirm : '';
+
+// Check passwords are not blank
+if ($passwordNew == '' or $passwordConfirm == '') {
+    header("Location: {$URLForm->withReturn('error1')}");
+    exit;
+}
+
+// Check that new password is not same as old password
+if (hash_equals((string) ($person['passwordStrong'] ?? ''), hash('sha256', ($person['passwordStrongSalt'] ?? '').$passwordNew))) {
+    header("Location: {$URLForm->withReturn('error7')}");
+    exit;
+}
+
+// Check strength of password
+/** @var PasswordPolicy */
+$passwordPolicies = $container->get(PasswordPolicy::class);
+if (!$passwordPolicies->validate($passwordNew)) {
+    header("Location: {$URLForm->withReturn('error6')}");
+    exit;
+}
+
+// Check new passwords match
+if ($passwordNew != $passwordConfirm) {
+    header("Location: {$URLForm->withReturn('error5')}");
+    exit;
+}
+
+// Update password
+$salt = getSalt();
+$passwordStrong = hash('sha256', $salt.$passwordNew);
+
+try {
+    $userGateway->update($gibbonPersonID, [
+        'passwordStrong' => $passwordStrong,
+        'passwordStrongSalt' => $salt,
+        'passwordForceReset' => 'N',
+        'failCount' => 0,
+    ]);
+    $session->forget('loginWaitUntil');
+} catch (PDOException $e) {
+    header("Location: {$URLForm->withReturn('error2')}");
+    exit;
+}
+
+// Remove requests for this person
+$resetGateway->deleteWhere(['gibbonPersonID' => $gibbonPersonID]);
+
+// Log this password change
+$details = [
+    'gibbonPersonID' => $gibbonPersonID,
+    'name' => Format::name('', $person['preferredName'], $person['surname'], 'Staff', false, true),
+    'IPAddress' => $_SERVER['REMOTE_ADDR'],
+];
+$logGateway->addLog($session->get('gibbonSchoolYearID'), 'User Admin', null, 'User - Password Changed Through Forgot Password', $details, $_SERVER['REMOTE_ADDR']);
+
+// Return
+header("Location: {$URL->withReturn('success1')}");
+exit;
