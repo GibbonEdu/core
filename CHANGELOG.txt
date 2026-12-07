@@ -29,6 +29,7 @@ v30.0.05
     
     Bug Fixes
         Behaviour: improved access checks when deleting behaviour records
+        Admissions: improved checks for family selection on admissions accounts
         System: fixed process scripts so they cannot be opened as a page, and bulk and single-field requests use the same form check
 
 
