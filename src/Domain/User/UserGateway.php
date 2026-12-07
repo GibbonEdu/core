@@ -96,6 +96,7 @@ class UserGateway extends QueryableGateway implements ScrubbableGateway
                     gibbonPerson.canLogin,
                     gibbonPerson.failCount,
                     gibbonRole.canLoginRole,
+                    gibbonPerson.lastFailTimestamp,
                     gibbonRole.futureYearsLogin,
                     gibbonRole.pastYearsLogin,
                     gibbonRole.name as roleName,

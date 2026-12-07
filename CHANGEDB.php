@@ -1075,5 +1075,9 @@ INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description
 INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'fileUpdaterBackup', 'File Updater Backup', 'Version number of the previous installed version.', '');end
 INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'backgroundUpdateProgress', 'Background Update Progress', '', '');end
 INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'cuttingEdgeCommit', 'Cutting Edge Commit', 'The GitHub commit of the installed Cutting Edge code, used to check for newer commits on the same version. Blank means unknown.', '');end
-
 ";
+
+//v30.0.05
+++$count;
+$sql[$count][0] = '30.0.05';
+$sql[$count][1] = "";
