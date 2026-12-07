@@ -1080,4 +1080,7 @@ INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description
 //v30.0.05
 ++$count;
 $sql[$count][0] = '30.0.05';
-$sql[$count][1] = "";
+$sql[$count][1] = "
+ALTER TABLE `gibbonPersonReset` MODIFY `key` varchar(64) NOT NULL;end
+UPDATE `gibbonPersonReset` SET `key`=SHA2(`key`, 256) WHERE CHAR_LENGTH(`key`) < 64;end
+";

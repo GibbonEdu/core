@@ -40,10 +40,33 @@ class PersonResetGateway extends QueryableGateway
     private static $searchableColumns = [];
 
     /**
+     * Creates a new reset request for a person, replacing any existing requests.
+     *
+     * Only a hash of the key is stored, so a copy of the table cannot be used to reset a password.
+     * The key is random and long enough that it does not need a slow hash or a salt.
+     *
+     * @param string|int $gibbonPersonID
+     * @return array The ID (zero padded, as used in the reset link) and the key to send to the user.
+     * @throws \PDOException
+     */
+    public function createReset($gibbonPersonID): array
+    {
+        $key = bin2hex(random_bytes(20));
+
+        $this->deleteWhere(['gibbonPersonID' => $gibbonPersonID]);
+        $gibbonPersonResetID = $this->insert(['gibbonPersonID' => $gibbonPersonID, 'key' => self::hashKey($key)]);
+
+        return [
+            'gibbonPersonResetID' => str_pad($gibbonPersonResetID, 12, '0', STR_PAD_LEFT),
+            'key' => $key,
+        ];
+    }
+
+    /**
      * Gets a reset request only if the key matches and the request is still fresh.
      *
      * Freshness is checked in SQL with NOW() so it uses the same clock and timezone as the
-     * stored timestamp. The key is compared in PHP with hash_equals() to avoid a timing leak.
+     * stored timestamp. The key from the link is hashed and compared in PHP with hash_equals().
      *
      * @param mixed $gibbonPersonResetID
      * @param mixed $key
@@ -63,7 +86,7 @@ class PersonResetGateway extends QueryableGateway
 
         $reset = $this->db()->selectOne($sql, $data);
 
-        if (empty($reset) || !hash_equals((string) $reset['key'], $key)) {
+        if (empty($reset) || !hash_equals((string) $reset['key'], self::hashKey($key))) {
             return [];
         }
 
@@ -85,5 +108,16 @@ class PersonResetGateway extends QueryableGateway
                 AND timestamp >= DATE_SUB(NOW(), INTERVAL :minutes MINUTE)";
 
         return (int) $this->db()->selectOne($sql, $data) > 0;
+    }
+
+    /**
+     * Hashes a reset key for storage and comparison.
+     *
+     * @param string $key
+     * @return string
+     */
+    public static function hashKey(string $key): string
+    {
+        return hash('sha256', $key);
     }
 }

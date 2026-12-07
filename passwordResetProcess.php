@@ -121,13 +121,9 @@ if ($step == 1) { //This is the request phase
         exit;
     }
 
-    // Generate key
-    $key = bin2hex(random_bytes(20));
-
-    // Replace any other requests for this user, and insert the new key
+    // Replace any other requests for this user with a new one. Only the hash of the key is stored.
     try {
-        $resetGateway->deleteWhere(['gibbonPersonID' => $gibbonPersonID]);
-        $gibbonPersonResetID = str_pad($resetGateway->insert(['gibbonPersonID' => $gibbonPersonID, 'key' => $key]), 12, '0', STR_PAD_LEFT);
+        ['gibbonPersonResetID' => $gibbonPersonResetID, 'key' => $key] = $resetGateway->createReset($gibbonPersonID);
     } catch (PDOException $e) {
         exit;
     }

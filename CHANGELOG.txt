@@ -24,6 +24,7 @@ v30.0.05
 
     Security
         System: added an incremental timeout to failed login attempts
+        User Admin: password reset keys are now stored as a hash, and the salt for new passwords uses a secure random number generator
     
     Bug Fixes
 

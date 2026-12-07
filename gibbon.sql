@@ -4459,7 +4459,7 @@ CREATE TABLE `gibbonPersonPhoto` (
 CREATE TABLE `gibbonPersonReset` (
   `gibbonPersonResetID` int(12) UNSIGNED ZEROFILL NOT NULL,
   `gibbonPersonID` int(10) UNSIGNED ZEROFILL NOT NULL,
-  `key` varchar(40) NOT NULL,
+  `key` varchar(64) NOT NULL,
   `timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
 
