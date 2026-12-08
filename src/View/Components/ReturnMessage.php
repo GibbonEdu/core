@@ -55,6 +55,7 @@ class ReturnMessage
             'error8' => __('Your request failed because the link is invalid or has expired.'),
             'error9' => __('Your request failed because your session authentication has expired. Please log out and log in again.'),
             'error10' => __('Your request failed because this form has already been submitted. Please avoid using the back button on your browser.'),
+            'errorUploadSize' => __('Your request failed because the uploaded files were larger than the server allows. Please try again with fewer or smaller files.'),
 
             //Warnings
             'warning0' => __('Your optional extra data failed to save.'),

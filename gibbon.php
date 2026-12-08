@@ -149,6 +149,30 @@ $validator = $container->get(Validator::class);
 $_GET = $validator->sanitizeUrlParams($_GET);
 $tokenHandler = $container->get(TokenHandler::class);
 
+// Detect form submissions larger than post_max_size: PHP silently discards all POST and FILES
+// data, which would otherwise surface as a misleading "required parameters" error
+if (($_SERVER['REQUEST_METHOD'] ?? '') == 'POST' && empty($_POST) && empty($_FILES) && !empty($_SERVER['CONTENT_LENGTH']) && stripos($_SERVER['PHP_SELF'], 'Process.php') !== false) {
+    $postMaxSize = trim(ini_get('post_max_size'));
+    $postMaxBytes = (int) $postMaxSize;
+    switch (strtolower(substr($postMaxSize, -1))) {
+        case 'g': $postMaxBytes *= 1024;
+        case 'm': $postMaxBytes *= 1024;
+        case 'k': $postMaxBytes *= 1024;
+    }
+
+    if ($postMaxBytes > 0 && (int) $_SERVER['CONTENT_LENGTH'] > $postMaxBytes) {
+        $referrer = (new Url($_SERVER['HTTP_REFERER'] ?? ''));
+        $origin = Url::fromHandlerRoute('index.php')->withAbsoluteUrl();
+
+        $URL = Url::isSameOrigin($referrer, $origin)
+            ? $referrer
+            : $origin;
+
+        header("Location: {$URL->withReturn('errorUploadSize')}");
+        exit;
+    }
+}
+
 // Check for CSRF token and nonce when posting any form
 if (!empty($_POST) && count($_POST) > 1 && stripos($_SERVER['PHP_SELF'], 'Process.php') !== false) {
 
