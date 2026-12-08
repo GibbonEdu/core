@@ -162,6 +162,7 @@ class CoreServiceProvider extends AbstractServiceProvider implements BootableSer
             $twig->addGlobal('absoluteURL', $session->has('absoluteURL') ? $session->get('absoluteURL') : '.');
             $twig->addGlobal('gibbonThemeName', $themeName);
             $twig->addGlobal('themeColour', $session->has('themeColour') ? $session->get('themeColour') : 'purple');
+            $twig->addGlobal('csrftoken', $this->getContainer()->get(\Gibbon\Session\TokenHandler::class)->getCSRF());
 
 
             $twig->addFunction(new \Twig\TwigFunction('__', function ($string, $domain = null) {

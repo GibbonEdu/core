@@ -101,8 +101,16 @@ if ($mode == 'subscribe') {
             $form->loadAllValuesFrom($values);
 
             echo $form->getOutput();
-        } else {
+        } elseif ($return == 'success0') {
             $page->addAlert(__('Please {linkOpen}click here{linkClose} if you wish to re-subscribe to our mailing lists.', ['linkOpen' => '<a href="'.$session->get('absoluteURL').'/index.php?q=/modules/Messenger/mailingListRecipients_manage_subscribe.php&mode=manage&email='.rawurlencode($email).'&key='.rawurlencode($key).'">', 'linkClose' => '</a>']), 'message');
+        } else {
+            $confirm = Form::create('unsubscribe', $session->get('absoluteURL').'/modules/'.$session->get('module').'/mailingListRecipients_manage_subscribeProcess.php');
+            $confirm->addHiddenValue('address', $session->get('address'));
+            $confirm->addHiddenValue('mode', 'unsubscribe');
+            $confirm->addHiddenValue('email', $email);
+            $confirm->addHiddenValue('key', $key);
+            $confirm->addRow()->addSubmit();
+            echo $confirm->getOutput();
         }
     }
 }

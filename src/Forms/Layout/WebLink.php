@@ -102,13 +102,14 @@ class WebLink extends Element
     }
 
     /**
-     * Ask before the HTMX request is sent.
+     * Add a confirmation message to display on click.
      * @param string $message
      * @return self
      */
     public function addConfirmation($message)
     {
-        return $this->setAttribute('hx-confirm', __($message));
+        $this->setAttribute('onclick', "return confirm(\"".__($message)."\")");
+        return $this;
     }
 
     /**

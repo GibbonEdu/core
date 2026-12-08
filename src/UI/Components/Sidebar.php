@@ -642,7 +642,7 @@ class Sidebar implements OutputableInterface, ContainerAwareInterface
                 echo __('You have multiple roles within the system. Use the list below to switch role:');
                 echo '</p>';
 
-                $form = Form::createBlank('roleSwitcher', $this->session->get('absoluteURL').'/roleSwitcherProcess.php', 'get');
+                $form = Form::createBlank('roleSwitcher', $this->session->get('absoluteURL').'/roleSwitcherProcess.php');
                 $form->setAutocomplete(false);
                 $form->setClass('max-w-full');
                 $form->addHiddenValue('address', $this->session->get('address'));

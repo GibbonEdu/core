@@ -149,40 +149,20 @@ $validator = $container->get(Validator::class);
 $_GET = $validator->sanitizeUrlParams($_GET);
 $tokenHandler = $container->get(TokenHandler::class);
 
-// Check for CSRF token and nonce when posting any form
+// A process script is a form post. A payment gateway return is not.
 $scriptName = basename($_SERVER['PHP_SELF'] ?? '');
 $isProcessScript = (bool) preg_match('/process(bulk)?(exportcontents)?\.php$/i', $scriptName);
 $isBulkExport = (bool) preg_match('/processbulk\.php$/i', $scriptName) && (($_POST['action'] ?? '') === 'export');
+$isAjaxProcess = stripos($scriptName, 'ajax') !== false;
 
-// These stay as links: role switcher, unsubscribe, payment returns, settings tests, staff duty.
-$allowGetProcess = [
-    'roleSwitcherProcess.php',
-    'mailingListRecipients_manage_subscribeProcess.php',
-    'invoices_payOnlineProcess.php',
-    'applicationFormProcess.php',
-    'applicationForm_payFeeProcess.php',
-    'thirdPartySettings_paymentProcess.php',
-    'thirdPartySettings_emailProcess.php',
-    'thirdPartySettings_smsProcess.php',
-    'staff_duty_ajaxProcess.php',
-    'form_editor_uploadAjaxProcess.php',
-];
-$isGatewayReturn = isset($_REQUEST['paymentState']) && in_array($scriptName, [
-    'invoices_payOnlineProcess.php',
-    'applicationFormProcess.php',
-    'applicationForm_payFeeProcess.php',
-    'thirdPartySettings_paymentProcess.php',
-], true);
+if ($isProcessScript && !isset($_REQUEST['paymentState'])) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        $URL = Url::fromRoute()->withQueryParam('return', 'error0');
+        header("Location: {$URL}");
+        exit;
+    }
 
-if ($isProcessScript && !in_array($scriptName, $allowGetProcess, true) && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    $URL = Url::fromRoute()->withQueryParam('return', 'error0');
-    header("Location: {$URL}");
-    exit;
-}
-
-if (!empty($_POST) && $isProcessScript && !$isGatewayReturn && $scriptName !== 'form_editor_uploadAjaxProcess.php') {
-
-    $referrer = (new Url($_SERVER['HTTP_REFERER']));
+    $referrer = (new Url($_SERVER['HTTP_REFERER'] ?? ''));
     $origin = Url::fromHandlerRoute('index.php')->withAbsoluteUrl();
 
     // Ensure the referrer originates within the system, otherwise default to the base index page
@@ -190,14 +170,13 @@ if (!empty($_POST) && $isProcessScript && !$isGatewayReturn && $scriptName !== '
         ? $referrer
         : $origin;
 
-    // Validate CSRF token
     if (!$tokenHandler->validateCsrfToken()) {
         header("Location: {$URL->withReturn('error9')}");
         exit;
     }
 
-    // Validate nonce
-    if (!$isBulkExport && !$tokenHandler->validateNonce()) {
+    // A repeated ajax call keeps the same token. A bulk export does not reload the form.
+    if (!$isAjaxProcess && !$isBulkExport && !$tokenHandler->validateNonce()) {
         header("Location: {$URL->withReturn('error10')}");
         exit;
     }
