@@ -21,6 +21,11 @@ class WebLink extends Element
     protected $params = array();
 
     /**
+     * @var TokenHandler|null
+     */
+    protected static $tokenHandler;
+
+    /**
      * Constructor of WebLink.
      *
      * @param string $content
@@ -29,6 +34,17 @@ class WebLink extends Element
     {
         $this->setURL('');
         parent::__construct($content);
+    }
+
+    /**
+     * Bind TokenHandler once per request for process-script posts.
+     *
+     * @param TokenHandler $tokenHandler
+     * @return void
+     */
+    public static function setTokenHandler(TokenHandler $tokenHandler): void
+    {
+        self::$tokenHandler = $tokenHandler;
     }
 
     /**
@@ -190,20 +206,14 @@ class WebLink extends Element
     protected function usePostForProcessScript(): void
     {
         $href = (string) $this->getURL();
-        if (!preg_match('/process(bulk)?(exportcontents)?\.php$/i', basename(parse_url($href, PHP_URL_PATH) ?? ''))) {
+        if (self::$tokenHandler === null || !preg_match('/process(bulk)?(exportcontents)?\.php$/i', basename(parse_url($href, PHP_URL_PATH) ?? ''))) {
             return;
         }
 
-        global $container;
-        if (empty($container)) {
-            return;
-        }
-
-        $tokenHandler = $container->get(TokenHandler::class);
         $this->setAttribute('hx-post', $href)
             ->setAttribute('hx-vals', json_encode([
-                'csrftoken' => $tokenHandler->getCSRF(),
-                'nonce' => $tokenHandler->getNonce(),
+                'csrftoken' => self::$tokenHandler->getCSRF(),
+                'nonce' => self::$tokenHandler->getNonce(),
             ], JSON_HEX_APOS | JSON_HEX_QUOT))
             ->setAttribute('hx-target', '#content-wrap')
             ->setAttribute('hx-select', '#content-wrap')

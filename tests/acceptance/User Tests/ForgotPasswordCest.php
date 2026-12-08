@@ -105,7 +105,7 @@ class ForgotPasswordCest
 
         $I->amOnPage('/passwordResetProcess.php?step=2&input='.self::PARENT_USERNAME.'&gibbonPersonResetID='.$resetID.'&key='.self::KEY);
 
-        $I->seeErrorMessage('Email address not set.');
+        $I->seeErrorMessage('This page requires you to be logged in to access it. Please login and try again.');
         $I->seeInDatabase('gibbonPersonReset', ['gibbonPersonResetID' => $resetID]);
     }
 

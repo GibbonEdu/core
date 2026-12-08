@@ -23,6 +23,7 @@ use Gibbon\Http\Url;
 use Gibbon\Data\Validator;
 use Gibbon\Session\TokenHandler;
 use Gibbon\Services\ModuleLoader;
+use Gibbon\Forms\Layout\WebLink;
 
 // Handle fatal errors more gracefully
 register_shutdown_function(function () {
@@ -148,6 +149,7 @@ if (!empty($session->get('module'))) {
 $validator = $container->get(Validator::class);
 $_GET = $validator->sanitizeUrlParams($_GET);
 $tokenHandler = $container->get(TokenHandler::class);
+WebLink::setTokenHandler($tokenHandler);
 
 // A process script is a form post. A payment gateway return is not.
 $scriptName = basename($_SERVER['PHP_SELF'] ?? '');

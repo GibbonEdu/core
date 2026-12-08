@@ -29,6 +29,7 @@ use Gibbon\View\View;
 use Gibbon\Comms\Mailer;
 use Gibbon\Data\Validator;
 use Gibbon\Session\Session;
+use Gibbon\Session\TokenHandler;
 use Gibbon\Domain\System\Theme;
 use Gibbon\Domain\System\Module;
 use Gibbon\Session\SessionFactory;
@@ -162,7 +163,7 @@ class CoreServiceProvider extends AbstractServiceProvider implements BootableSer
             $twig->addGlobal('absoluteURL', $session->has('absoluteURL') ? $session->get('absoluteURL') : '.');
             $twig->addGlobal('gibbonThemeName', $themeName);
             $twig->addGlobal('themeColour', $session->has('themeColour') ? $session->get('themeColour') : 'purple');
-            $twig->addGlobal('csrftoken', $this->getContainer()->get(\Gibbon\Session\TokenHandler::class)->getCSRF());
+            $twig->addGlobal('csrftoken', $this->getContainer()->get(TokenHandler::class)->getCSRF());
 
 
             $twig->addFunction(new \Twig\TwigFunction('__', function ($string, $domain = null) {

@@ -176,7 +176,6 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
             $col->addButton(__('Send'))
                 ->setType('submit')
                 ->setAttribute('formaction', $session->get('absoluteURL').'/modules/'.$session->get('module').'/thirdPartySettings_paymentProcess.php')
-                ->setAttribute('formmethod', 'post')
                 ->setAttribute('formnovalidate', true)
                 ->groupAlign('right')
                 ->setIcon('arrow-right-circle');
@@ -251,7 +250,6 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
             $col->addButton(__('Send'))
                 ->setType('submit')
                 ->setAttribute('formaction', $session->get('absoluteURL').'/modules/'.$session->get('module').'/thirdPartySettings_smsProcess.php')
-                ->setAttribute('formmethod', 'post')
                 ->setAttribute('formnovalidate', true)
                 ->groupAlign('right')
                 ->setIcon('arrow-right-circle');
@@ -307,7 +305,6 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
         $col->addButton(__('Send'))
             ->setType('submit')
             ->setAttribute('formaction', $session->get('absoluteURL').'/modules/'.$session->get('module').'/thirdPartySettings_emailProcess.php')
-            ->setAttribute('formmethod', 'post')
             ->setAttribute('formnovalidate', true)
             ->groupAlign('right')
             ->setIcon('arrow-right-circle');
