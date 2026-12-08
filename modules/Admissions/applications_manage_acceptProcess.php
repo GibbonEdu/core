@@ -25,12 +25,13 @@ use Gibbon\Forms\Builder\Storage\ApplicationFormStorage;
 use Gibbon\Forms\Builder\Processor\FormProcessorFactory;
 use Gibbon\Domain\Admissions\AdmissionsAccountGateway;
 use Gibbon\Domain\Admissions\AdmissionsApplicationGateway;
+use Gibbon\Domain\User\FamilyAdultGateway;
 
 require_once '../../gibbon.php';
 
-$gibbonSchoolYearID = $_REQUEST['gibbonSchoolYearID'] ?? $session->get('gibbonSchoolYearID');
-$gibbonAdmissionsApplicationID = $_REQUEST['gibbonAdmissionsApplicationID'] ?? '';
-$search = $_REQUEST['search'] ?? '';
+$gibbonSchoolYearID = $_POST['gibbonSchoolYearID'] ?? $session->get('gibbonSchoolYearID');
+$gibbonAdmissionsApplicationID = $_POST['gibbonAdmissionsApplicationID'] ?? '';
+$search = $_POST['search'] ?? '';
 
 $URL = Url::fromModuleRoute('Admissions', 'applications_manage_accept')->withQueryParams(['gibbonSchoolYearID' => $gibbonSchoolYearID, 'gibbonAdmissionsApplicationID' => $gibbonAdmissionsApplicationID, 'search' => $search]);
 
@@ -72,6 +73,14 @@ if (isActionAccessible($guid, $connection2, '/modules/Admissions/applications_ma
     // Link the application to this account family, if one exists
     if (!$formData->has('gibbonFamilyID') && !empty($account['gibbonFamilyID'])) {
         $formData->set('gibbonFamilyID', $account['gibbonFamilyID']);
+    }
+    // Keep an existing familyID only when the linked person is already an adult on it
+    if ($formData->has('gibbonFamilyID') && !empty($account['gibbonPersonID'])) {
+        $familyAdult = $container->get(FamilyAdultGateway::class)->selectBy(['gibbonFamilyID' => $formData->get('gibbonFamilyID'), 'gibbonPersonID' => $account['gibbonPersonID'], 'childDataAccess' => 'Y'])->fetch();
+
+        if (empty($familyAdult)) {
+            $formData->set('gibbonFamilyID', null);
+        }
     }
 
     // Set the data in readonly mode, so all changes are recorded as results

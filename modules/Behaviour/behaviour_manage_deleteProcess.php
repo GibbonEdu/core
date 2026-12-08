@@ -19,6 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
+use Gibbon\Domain\Behaviour\BehaviourGateway;
 use Gibbon\UI\Components\Alert;
 
 include '../../gibbon.php';
@@ -38,7 +39,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Behaviour/behaviour_manage
 } else {
     $highestAction = getHighestGroupedAction($guid, $address, $connection2);
     if ($highestAction == false) {
-        $URL .= "&return=error0$params";
+        $URL .= '&return=error0';
         header("Location: {$URL}");
     } else {
         //Proceed!
@@ -46,37 +47,33 @@ if (isActionAccessible($guid, $connection2, '/modules/Behaviour/behaviour_manage
             $URL .= '&return=error1';
             header("Location: {$URL}");
         } else {
-            try {
-                $data = array('gibbonBehaviourID' => $gibbonBehaviourID);
-                $sql = 'SELECT * FROM gibbonBehaviour WHERE gibbonBehaviourID=:gibbonBehaviourID';
-                $result = $connection2->prepare($sql);
-                $result->execute($data);
-            } catch (PDOException $e) {
-                $URL .= '&return=error2';
-                header("Location: {$URL}");
-                exit();
+            $behaviourGateway = $container->get(BehaviourGateway::class);
+            $record = [];
+            if ($highestAction == 'Manage Behaviour Records_all' || $highestAction == 'Manage Behaviour Records_my') {
+                $data = ['gibbonBehaviourID' => $gibbonBehaviourID, 'gibbonSchoolYearID' => $session->get('gibbonSchoolYearID')];
+
+                if ($highestAction == 'Manage Behaviour Records_my') {
+                    $data['gibbonPersonIDCreator'] = $session->get('gibbonPersonID');
+                }
+
+                $record = $behaviourGateway->selectBy($data)->fetch();
             }
 
-            if ($result->rowCount() != 1) {
+            if (empty($record)) {
                 $URL .= '&return=error2';
                 header("Location: {$URL}");
             } else {
-                $row = $result->fetch();
+                // Write to database
+                $deleted = $behaviourGateway->delete($gibbonBehaviourID);
 
-                //Write to database
-                try {
-                    $data = array('gibbonBehaviourID' => $gibbonBehaviourID);
-                    $sql = 'DELETE FROM gibbonBehaviour WHERE gibbonBehaviourID=:gibbonBehaviourID';
-                    $result = $connection2->prepare($sql);
-                    $result->execute($data);
-                } catch (PDOException $e) {
+                if (!$deleted) {
                     $URL .= '&return=error2';
                     header("Location: {$URL}");
                     exit();
                 }
 
                 // ALERTS: possible change to Behaviour alert status, recalculate alerts
-                $container->get(Alert::class)->recalculateAlerts($row['gibbonPersonID']);
+                $container->get(Alert::class)->recalculateAlerts($record['gibbonPersonID']);
 
                 $URLDelete = $URLDelete.'&return=success0';
                 header("Location: {$URLDelete}");
