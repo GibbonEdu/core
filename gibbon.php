@@ -180,25 +180,25 @@ if ($isProcessScript && !in_array($scriptName, $allowGetProcess, true) && ($_SER
     exit;
 }
 
-if ($isProcessScript && !$isGatewayReturn && $scriptName !== 'form_editor_uploadAjaxProcess.php' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    // Ensure the request originates within the system
-    if (!str_starts_with($_SERVER['HTTP_REFERER'] ?? '', (string) $session->get('absoluteURL'))) {
-        $URL = Url::fromRoute()->withQueryParam('return', 'error0');
-        header("Location: {$URL}");
-        exit;
-    }
+if (!empty($_POST) && $isProcessScript && !$isGatewayReturn && $scriptName !== 'form_editor_uploadAjaxProcess.php') {
+
+    $referrer = (new Url($_SERVER['HTTP_REFERER']));
+    $origin = Url::fromHandlerRoute('index.php')->withAbsoluteUrl();
+
+    // Ensure the referrer originates within the system, otherwise default to the base index page
+    $URL = Url::isSameOrigin($referrer, $origin)
+        ? $referrer
+        : $origin;
 
     // Validate CSRF token
     if (!$tokenHandler->validateCsrfToken()) {
-        $URL = $_SERVER['HTTP_REFERER'].'&return=error9';
-        header("Location: {$URL}");
+        header("Location: {$URL->withReturn('error9')}");
         exit;
     }
 
     // Validate nonce
     if (!$isBulkExport && !$tokenHandler->validateNonce()) {
-        $URL = $_SERVER['HTTP_REFERER'].'&return=error10';
-        header("Location: {$URL}");
+        header("Location: {$URL->withReturn('error10')}");
         exit;
     }
 }

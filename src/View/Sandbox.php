@@ -21,13 +21,14 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 namespace Gibbon\View;
 
+use Gibbon\Data\Validator;
 use Twig\Environment;
-use Twig\Loader\ChainLoader;
 use Twig\Loader\ArrayLoader;
-use Twig\Extension\SandboxExtension;
-use Twig\Extension\ExtensionInterface;
-use Twig\Sandbox\SecurityPolicy;
+use Twig\Loader\LoaderInterface;
+use Twig\Sandbox\Sandbox as TwigSandbox;
 use Twig\Sandbox\SecurityNotAllowedFilterError;
+use Twig\Sandbox\SecurityPolicy;
+use Twig\TwigFilter;
 
 /**
  * A sandboxed Twig environment for rendering user-provided Twig template strings.
@@ -35,52 +36,119 @@ use Twig\Sandbox\SecurityNotAllowedFilterError;
  * The sandbox does not have access to global variables or functions, and has a 
  * limited set of filters and tags allowed.
  * 
- * Warning: should not be used repeatedly in loops, as the render methods needs 
- * to create new objects for each method call, based on Twig limitations.
- * 
  * In particular, filters that work with arrays or use anonymous functions are
  * not allowed. Functions that include other files are not allowed.
  *
- * @version  v27
+ * Variables are escaped by default, and the raw filter is not allowed. To output a
+ * variable that contains HTML, templates can use the sanitize_html filter, which
+ * removes any tags and attributes that are not in the Allowable HTML setting.
+ *
+ * @version  v30.0.03
  * @since    v27
  */
 class Sandbox 
 {
     /**
-     * Render the view with the given template and return the result as a string.
+     * @var \Twig\Sandbox\Sandbox
+     */
+    protected $sandbox;
+
+    /**
+     * @var Validator|null
+     */
+    protected $validator;
+
+    /**
+     * Create a new sandboxed Twig environment.
+     */
+    public function __construct(Validator $validator)
+    {
+        $this->validator = $validator;
+
+        $loader = new ArrayLoader([
+            'sandbox.html.twig' => '',
+        ]);
+
+        $this->sandbox = new TwigSandbox($this->createEnvironment($loader), $this->getSecurityPolicy());
+    }
+
+    /**
+     * Set the loader for the sandbox environment.
      *
-     * @param string $template
+     * @param LoaderInterface $loader
+     */
+    public function setLoader(LoaderInterface $loader): void
+    {
+        $this->sandbox = new TwigSandbox($this->createEnvironment($loader), $this->getSecurityPolicy());
+    }
+
+    /**
+     * Sanitize a value that contains HTML, keeping only the tags and attributes in the
+     * Allowable HTML setting. Used by the sanitize_html filter.
+     *
+     * @param mixed $value
+     * @return string
+     */
+    public function sanitizeHtml($value): string
+    {
+        if (!is_scalar($value) && !($value instanceof \Stringable)) {
+            return '';
+        }
+
+        // The sanitizer adds line breaks around the HTML it returns, which are not needed
+        return trim($this->validator->sanitizeRichText((string) $value));
+    }
+
+    /**
+     * Create the Twig environment, with the filters that are specific to the sandbox.
+     *
+     * @param LoaderInterface $loader
+     * @return Environment
+     */
+    protected function createEnvironment(LoaderInterface $loader): Environment
+    {
+        $env = new Environment($loader, ['cache' => false]);
+
+        // Classes that extend the sandbox without calling this constructor have no validator
+        if ($this->validator !== null) {
+            $env->addFilter(new TwigFilter('sanitize_html', [$this, 'sanitizeHtml'], ['is_safe' => ['html']]));
+        }
+
+        return $env;
+    }
+
+    /**
+     * Render a template by name with the given data and return the result as a string.
+     *
+     * @param string $templateName
      * @param array $data
      * @return string
      */
-    public function render(string $templateContent, array $data = []) : string
+    public function render(string $templateName, array $data = []) : string
     {
         try {
-            $contentLoader = new ArrayLoader([
-                'content.html.twig' => $templateContent,
-            ]);
-            $sandboxLoader = new ArrayLoader([
-                'sandbox.html.twig' => '{% sandbox %}{% include "content.html.twig" %}{% endsandbox %}',
-            ]);
-            
-            $loader = new ChainLoader([$contentLoader, $sandboxLoader]);
-            $twig = new Environment($loader, ['cache' => false]);
-            $twig->addExtension($this->getSandboxExtension());
+            return $this->sandbox->render($templateName, $data);
 
-            return $twig->render('sandbox.html.twig', $data);
         } catch (SecurityNotAllowedFilterError $e) {
             return $e->getMessage();
         }
     }
 
     /**
-     * Sets up the SandboxExtension for inclusion in the Twig Environment.
+     * Render raw template code and return the result as a string.
      *
-     * @return ExtensionInterface
+     * @param string $template
+     * @param array $data
+     * @return string
      */
-    protected function getSandboxExtension() : ExtensionInterface
+    public function renderContent(string $templateContent, array $data = []) : string
     {
-        return new SandboxExtension($this->getSecurityPolicy());
+        try {
+            return $this->sandbox->createTemplate($templateContent)->render($data);
+
+        } catch (SecurityNotAllowedFilterError $e) {
+            return $e->getMessage();
+        }
     }
 
     /**
@@ -90,13 +158,13 @@ class Sandbox
      */
     protected function getSecurityPolicy() : SecurityPolicy
     {
-        // Define a sandbox security policy
-        $tags = ['if', 'for', 'set', 'with'];
-        $filters = ['abs','capitalize','country_name','currency_name','currency_symbol','date','date_modify','default','escape','first','format','format_currency','format_date','format_datetime','format_number','format_time','join','keys','language_name','last','length','locale_name','lower','merge','nl2br','number_format','replace','round','slug','spaceless','split','title','trim','upper','url_encode'];
-        $methods = [];
-        $properties = [];
-        $functions = ['range','date','random','min','max','cycle'];
+        $policy = new SecurityPolicy(
+            allowedTags: ['if', 'for', 'set', 'with'],
+            allowedFilters: ['abs','capitalize','country_name','currency_name','currency_symbol','date','date_modify','default','escape','first','format','format_currency','format_date','format_datetime','format_number','format_time','join','keys','language_name','last','length','locale_name','lower','merge','nl2br','number_format','replace','round','sanitize_html','slug','spaceless','split','title','trim','upper','url_encode'],
+            allowedFunctions: ['range','date','random','min','max','cycle'],
+        );
+        $policy->setStrict(true);
 
-        return new SecurityPolicy($tags, $filters, $methods, $properties, $functions);
+        return $policy;
     }
 }
