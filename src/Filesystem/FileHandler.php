@@ -26,7 +26,6 @@ use Gibbon\Contracts\Filesystem\FileHandler as FileHandlerInterface;
 use Gibbon\Contracts\Services\Session;
 use Gibbon\Domain\System\FileGateway;
 use Gibbon\Domain\System\FilePointerGateway;
-use Gibbon\FileUploader;
 
 /**
  * File Handler Class
@@ -50,69 +49,12 @@ class FileHandler implements FileHandlerInterface
     }
 
     /**
-     * Resolve a stored upload path to a real file inside the installation uploads directory.
-     */
-    public function resolveStoredPath(string $root, string $filePath): ?string
-    {
-        $filePath = str_replace('\\', '/', trim($filePath));
-        if ($filePath === '' || str_contains($filePath, "\0") || str_contains($filePath, ':')) {
-            return null;
-        }
-
-        $segments = explode('/', ltrim($filePath, '/'));
-        foreach ($segments as $segment) {
-            if ($segment === '' || $segment === '.' || $segment === '..' || str_starts_with($segment, '.')) {
-                return null;
-            }
-        }
-
-        if (($segments[0] ?? '') !== 'uploads') {
-            return null;
-        }
-
-        $extension = strtolower((string) pathinfo($filePath, PATHINFO_EXTENSION));
-        if ($extension === '' || in_array($extension, FileUploader::getIllegalFileExtensions(), true)) {
-            return null;
-        }
-
-        $root = rtrim(str_replace('\\', '/', $root), '/');
-        $realPath = $this->realPathInside($root.'/'.implode('/', $segments), $root.'/uploads');
-
-        return !empty($realPath) && is_file($realPath) ? $realPath : null;
-    }
-
-    /**
-     * Real path when it is the directory itself or a file inside it, otherwise null.
-     */
-    public function realPathInside(string $path, string $directory): ?string
-    {
-        $path = realpath(str_replace('\\', '/', $path));
-        $directory = realpath(str_replace('\\', '/', $directory));
-        if ($path === false || $directory === false) {
-            return null;
-        }
-
-        $pathCompare = rtrim(str_replace('\\', '/', $path), '/');
-        $directoryCompare = rtrim(str_replace('\\', '/', $directory), '/');
-        if (DIRECTORY_SEPARATOR === '\\') {
-            $pathCompare = strtolower($pathCompare);
-            $directoryCompare = strtolower($directoryCompare);
-        }
-
-        if ($pathCompare !== $directoryCompare && !str_starts_with($pathCompare, $directoryCompare.'/')) {
-            return null;
-        }
-
-        return str_replace('\\', '/', $path);
-    }
-
-    /**
      * {@inheritdoc}
      */
     public function recordFileUpload(array $metaData, string $foreignTable, int|string $foreignTableID, string $foreignColumn)
     {
         $relativePath = (string) ($metaData['filePath'] ?? '');
-        $realPath = $this->resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
+        $realPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
         if ($realPath === null) {
             return false;
         }
@@ -161,7 +103,7 @@ class FileHandler implements FileHandlerInterface
             }
 
             // Store old file path for deletion after transaction commits
-            $oldFilePath = $this->resolveStoredPath((string) $this->session->get('absolutePath'), (string) ($oldFile['filePath'] ?? ''));
+            $oldFilePath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), (string) ($oldFile['filePath'] ?? ''));
             if ($oldFilePath === $realPath) {
                 $oldFilePath = null;
             }
@@ -182,7 +124,7 @@ class FileHandler implements FileHandlerInterface
     protected function insertAndUpdateFile(array $metaData, $gibbonFileID = null)
     {
         $relativePath = str_replace('\\', '/', trim((string) ($metaData['filePath'] ?? '')));
-        $realPath = $this->resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
+        $realPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
         if ($realPath === null) {
             return false;
         }
@@ -265,7 +207,7 @@ class FileHandler implements FileHandlerInterface
             }
                 
             // Store file path for deletion after transaction commits
-            $absolutePath = $this->resolveStoredPath((string) $this->session->get('absolutePath'), (string) $filePath);
+            $absolutePath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), (string) $filePath);
         }
 
         // All operations succeeded, commit the transaction

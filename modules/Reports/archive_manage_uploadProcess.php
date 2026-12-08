@@ -22,6 +22,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 use Gibbon\FileUploader;
 use Gibbon\Domain\Students\StudentGateway;
 use Gibbon\Contracts\Filesystem\FileHandler;
+use Gibbon\Filesystem\FileValidator;
 use Gibbon\Module\Reports\Domain\ReportArchiveEntryGateway;
 use Gibbon\Module\Reports\Domain\ReportArchiveGateway;
 use Gibbon\Data\Validator;
@@ -70,8 +71,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
 
     $absolutePath = $session->get('absolutePath');
     $fileUploader = new FileUploader($pdo, $session);
-    $fileHandler = $container->get(FileHandler::class);
-    $allowedRealPath = $fileHandler->resolveStoredPath($absolutePath, trim($allowedPath, '/'));
+    $allowedRealPath = FileValidator::resolveStoredPath($absolutePath, trim($allowedPath, '/'));
     if (empty($file) || $allowedRealPath === null) {
         $URL .= '&return=error1';
         header("Location: {$URL}");
@@ -119,7 +119,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
 
         // Optionally overwrite exiting files or skip them
         if (!empty($existingReport) && $overwrite == 'Y') {
-            $existingRealPath = $fileHandler->resolveStoredPath($absolutePath, trim($archive['path'], '/').'/'.ltrim($existingReport['filePath'] ?? '', '/'));
+            $existingRealPath = FileValidator::resolveStoredPath($absolutePath, trim($archive['path'], '/').'/'.ltrim($existingReport['filePath'] ?? '', '/'));
             if ($existingRealPath !== null) {
                 unlink($existingRealPath);
             }

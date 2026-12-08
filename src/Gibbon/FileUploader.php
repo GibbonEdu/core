@@ -24,7 +24,7 @@ namespace Gibbon;
 use Gibbon\Contracts\Database\Connection;
 use Gibbon\Contracts\Services\Session;
 use Gibbon\Data\PasswordPolicy;
-use Gibbon\Contracts\Filesystem\FileHandler;
+use Gibbon\Filesystem\FileValidator;
 use ZipArchive;
 
 /**
@@ -599,9 +599,7 @@ class FileUploader
      */
     public function resolveUploadPath(string $filePath): ?string
     {
-        global $container;
-
-        return $container->get(FileHandler::class)->resolveStoredPath((string) $this->session->get('absolutePath'), $filePath);
+        return FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $filePath);
     }
     
     /**
@@ -612,10 +610,9 @@ class FileUploader
     public function getFileMetaData($uploadedPath)
     {
         $uploadedPath = str_replace('\\', '/', trim((string) $uploadedPath));
-        global $container;
-        $fullPath = $container->get(FileHandler::class)->resolveStoredPath((string) $this->session->get('absolutePath'), $uploadedPath);
+        $fullPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $uploadedPath);
         if ($fullPath === null) {
-            return;
+            return null;
         }
 
         $metaData = [];
@@ -633,7 +630,7 @@ class FileUploader
 
         // Skip if required data is missing
         if (empty($metaData['fileSize']) || empty($metaData['mimeType']) || empty($metaData['fileName']) || empty($metaData['fileExtension'])) {
-            return;
+            return null;
         }
 
         return $metaData;

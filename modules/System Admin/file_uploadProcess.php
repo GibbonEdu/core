@@ -26,6 +26,7 @@ use Gibbon\Domain\User\PersonPhotoGateway;
 use Gibbon\Domain\User\UserGateway;
 use Gibbon\FileUploader;
 use Gibbon\Contracts\Filesystem\FileHandler;
+use Gibbon\Filesystem\FileValidator;
 
 require_once __DIR__ . '/../../gibbon.php';
 
@@ -72,7 +73,7 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/file_upload.p
 
     $fileUploader = $container->get(FileUploader::class);
     $fileHandler = $container->get(FileHandler::class);
-    $zipRealPath = $fileHandler->resolveStoredPath($session->get('absolutePath'), $zipFile);
+    $zipRealPath = FileValidator::resolveStoredPath($session->get('absolutePath'), $zipFile);
     if ($zipRealPath === null) {
         $URL .= '&return=error1';
         header("Location: {$URL}");
@@ -126,7 +127,7 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/file_upload.p
         }
 
         // Optionally overwrite and delete exiting files
-        $existingRealPath = $fileHandler->resolveStoredPath($session->get('absolutePath'), $existingFile ?? '');
+        $existingRealPath = FileValidator::resolveStoredPath($session->get('absolutePath'), $existingFile ?? '');
         if ($existingRealPath !== null && $overwrite == 'Y' && $deleteFiles == 'Y') {
             unlink($existingRealPath);
         }

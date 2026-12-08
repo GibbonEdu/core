@@ -21,7 +21,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 namespace Gibbon\Domain\Traits;
 
-use Gibbon\Contracts\Filesystem\FileHandler;
+use Gibbon\Filesystem\FileValidator;
 
 /**
  * Implements the ScrubbableGateway interface.
@@ -88,8 +88,7 @@ trait Scrubbable
                 $values = $this->getByID($primaryKey, [$name]);
                 $columns[$name] = 'Deleted File';
 
-                global $container;
-                $realPath = $container->get(FileHandler::class)->resolveStoredPath((string) $absolutePath, (string) ($values[$name] ?? ''));
+                $realPath = FileValidator::resolveStoredPath((string) $absolutePath, (string) ($values[$name] ?? ''));
                 if ($realPath !== null) {
                     unlink($realPath);
                 }
