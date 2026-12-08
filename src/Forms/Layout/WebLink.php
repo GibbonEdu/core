@@ -37,7 +37,7 @@ class WebLink extends Element
     }
 
     /**
-     * Bind TokenHandler once per request for process-script posts.
+     * Bind TokenHandler once per request. Should be called from gibbon.php.
      *
      * @param TokenHandler $tokenHandler
      * @return void

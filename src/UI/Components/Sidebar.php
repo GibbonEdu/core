@@ -24,6 +24,7 @@ namespace Gibbon\UI\Components;
 use Gibbon\Http\Url;
 use Gibbon\View\View;
 use Gibbon\Forms\Form;
+use Gibbon\Forms\Layout\WebLink;
 use Gibbon\Services\Format;
 use Gibbon\Forms\DatabaseFormFactory;
 use Gibbon\Forms\OutputableInterface;
@@ -761,7 +762,7 @@ class Sidebar implements OutputableInterface, ContainerAwareInterface
                 $output .= '<p>';
                 $output .= Format::userPhoto($this->session->get('image_240'), 240);
                 $output .= "<div style='margin-left: 220px; margin-top: -50px'>";
-                $output .= (new \Gibbon\Forms\Layout\WebLink("<img style='margin-bottom: -8px' id='image_240_delete' title='".__('Delete')."' src='./themes/".$this->session->get('gibbonThemeName')."/img/garbage.png'/>"))
+                $output .= (new WebLink("<img style='margin-bottom: -8px' id='image_240_delete' title='".__('Delete')."' src='./themes/".$this->session->get('gibbonThemeName')."/img/garbage.png'/>"))
                     ->setURL((string) Url::fromHandlerRoute('index_parentPhotoDeleteProcess.php'))
                     ->addParam('gibbonPersonID', $this->session->get('gibbonPersonID'))
                     ->addConfirmation(__('Are you sure you want to delete this record? Unsaved changes will be lost.'))

@@ -22,6 +22,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 namespace Gibbon\Module\Messenger;
 
 use Gibbon\Data\Validator;
+use Gibbon\Http\Url;
 use Gibbon\Services\Format;
 use Gibbon\Services\BackgroundProcess;
 use Gibbon\Contracts\Comms\SMS;
@@ -267,7 +268,10 @@ class MessageProcess extends BackgroundProcess implements ContainerAwareInterfac
 
                     // Deal with unsubscribe for mailing list recipients
                     if ($reportEntry['targetType'] == 'Mailing List') {
-                        $bodyOut .= '<br/><hr/><br/><i>'.__('{linkOpen1}Unsubscribe{linkClose} or {linkOpen2}manage your subscription preferences{linkClose}', ['linkOpen1' => '<a href="'.$session->get('absoluteURL').'/index.php?q=/modules/Messenger/mailingListRecipients_manage_subscribe.php&mode=unsubscribe&email='.rawurlencode($reportEntry['contactDetail']).'&key='.rawurlencode($reportEntry['unsubscribeKey']).'">', 'linkOpen2' => '<a href="'.$session->get('absoluteURL').'/index.php?q=/modules/Messenger/mailingListRecipients_manage_subscribe.php&mode=manage&email='.rawurlencode($reportEntry['contactDetail']).'&key='.rawurlencode($reportEntry['unsubscribeKey']).'">', 'linkClose' => '</a>'])."</i>";
+                        $mailingListParams = ['email' => $reportEntry['contactDetail'], 'key' => $reportEntry['unsubscribeKey']];
+                        $unsubscribeUrl = Url::fromModuleRoute('Messenger', 'mailingListRecipients_manage_subscribe')->withQueryParams(['mode' => 'unsubscribe'] + $mailingListParams)->withAbsoluteUrl();
+                        $manageUrl = Url::fromModuleRoute('Messenger', 'mailingListRecipients_manage_subscribe')->withQueryParams(['mode' => 'manage'] + $mailingListParams)->withAbsoluteUrl();
+                        $bodyOut .= '<br/><hr/><br/><i>'.__('{linkOpen1}Unsubscribe{linkClose} or {linkOpen2}manage your subscription preferences{linkClose}', ['linkOpen1' => '<a href="'.$unsubscribeUrl.'">', 'linkOpen2' => '<a href="'.$manageUrl.'">', 'linkClose' => '</a>'])."</i>";
                     }
                     
                     $mail->renderBody('mail/email.twig.html', [

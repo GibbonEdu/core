@@ -22,6 +22,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 use Gibbon\Http\Url;
 use Gibbon\View\View;
 use Gibbon\Forms\Form;
+use Gibbon\Forms\Layout\WebLink;
 use Gibbon\FileUploader;
 use Gibbon\Services\Format;
 use Gibbon\Tables\DataTable;
@@ -628,7 +629,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full.
 														<?php
 														if (date('Y-m-d H:i:s') < $values['homeworkDueDateTime']) {
 															echo '<td>';
-															echo (new \Gibbon\Forms\Layout\WebLink("<img title='".__('Delete')."' src='./themes/".$session->get('gibbonThemeName')."/img/garbage.png'/>"))
+															echo (new WebLink("<img title='".__('Delete')."' src='./themes/".$session->get('gibbonThemeName')."/img/garbage.png'/>"))
 																->setURL($session->get('absoluteURL').'/modules/Planner/planner_view_full_submit_studentDeleteProcess.php')
 																->addParam('gibbonPlannerEntryID', $gibbonPlannerEntryID)
 																->addParam('viewBy', $viewBy)
@@ -937,7 +938,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full.
                                                                 if ($teacher) {
                                                                     echo '<td>';
 																echo "<a href='".$session->get('absoluteURL')."/index.php?q=/modules/Planner/planner_view_full_submit_edit.php&gibbonPlannerEntryID=$gibbonPlannerEntryID&viewBy=$viewBy&subView=$subView&gibbonCourseClassID=$gibbonCourseClassID&date=$date&width=1000&height=550&search=".$gibbonPersonID.'&gibbonPlannerEntryHomeworkID='.$rowVersion['gibbonPlannerEntryHomeworkID']."&submission=true'><img title='".__('Edit')."' src='./themes/".$session->get('gibbonThemeName')."/img/config.png'/></a> ";
-														echo (new \Gibbon\Forms\Layout\WebLink("<img title='".__('Delete')."' src='./themes/".$session->get('gibbonThemeName')."/img/garbage.png'/>"))
+														echo (new WebLink("<img title='".__('Delete')."' src='./themes/".$session->get('gibbonThemeName')."/img/garbage.png'/>"))
 															->setURL($session->get('absoluteURL').'/modules/Planner/planner_view_full_submit_deleteProcess.php')
 															->addParam('gibbonPlannerEntryID', $gibbonPlannerEntryID)
 															->addParam('viewBy', $viewBy)
