@@ -156,14 +156,10 @@ $scriptName = basename($_SERVER['PHP_SELF'] ?? '');
 $isProcessScript = (bool) preg_match('/process(bulk)?(exportcontents)?\.php$/i', $scriptName);
 $isBulkExport = (bool) preg_match('/processbulk\.php$/i', $scriptName) && (($_POST['action'] ?? '') === 'export');
 $isAjaxProcess = stripos($scriptName, 'ajax') !== false;
+$isPaymentScript = isset($_REQUEST['paymentState']);
 
-if ($isProcessScript && !isset($_REQUEST['paymentState'])) {
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-        $URL = Url::fromRoute()->withQueryParam('return', 'error0');
-        header("Location: {$URL}");
-        exit;
-    }
-
+if ($isProcessScript && !$isPaymentScript) {
+    
     $referrer = (new Url($_SERVER['HTTP_REFERER'] ?? ''));
     $origin = Url::fromHandlerRoute('index.php')->withAbsoluteUrl();
 
@@ -172,6 +168,13 @@ if ($isProcessScript && !isset($_REQUEST['paymentState'])) {
         ? $referrer
         : $origin;
 
+    // Ensure a POST is being made to a process page
+    if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        header("Location: {$URL->withReturn('error0')}");
+        exit;
+    }
+
+    // Ensure a valid CSRF token is present
     if (!$tokenHandler->validateCsrfToken()) {
         header("Location: {$URL->withReturn('error9')}");
         exit;
