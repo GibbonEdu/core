@@ -266,6 +266,44 @@ class SystemUpdateProcess extends BackgroundProcess implements ContainerAwareInt
     }
 
     /**
+     * Create the update settings that an install may not have yet, such as one that was
+     * on a version before the updater added them. An update writes to these settings, and
+     * a write to a missing setting changes nothing, so they must exist first. Existing
+     * values are never changed.
+     *
+     * @return void
+     */
+    private function ensureUpdateSettings(): void
+    {
+        $this->settingGateway->getOrCreateSetting(
+            'System Admin',
+            'fileUpdater',
+            'File Updater Status',
+            'Tracks the current stage of the file updater.',
+            'idle'
+        );
+        $this->settingGateway->getOrCreateSetting(
+            'System Admin',
+            'fileUpdaterBackup',
+            'File Updater Backup',
+            'Version number of the previous installed version.'
+        );
+        $this->settingGateway->getOrCreateSetting(
+            'System Admin',
+            'backgroundUpdateProgress',
+            'Background Update Progress',
+            ''
+        );
+        $this->settingGateway->getOrCreateSetting(
+            'System Admin',
+            'cuttingEdgeCommit',
+            'Cutting Edge Commit',
+            'The GitHub commit of the installed Cutting Edge code, used to check for newer commits on the same '
+                . 'version. Blank means unknown.'
+        );
+    }
+
+    /**
      * Run a file update or restore under the update lock. This checks the folders, takes the
      * lock, turns maintenance mode on, and records the outcome. Maintenance mode goes back to
      * its previous value afterwards, and stays on when a rollback failed.
@@ -299,6 +337,7 @@ class SystemUpdateProcess extends BackgroundProcess implements ContainerAwareInt
             $this->abort($stage, 'The update lock file is unavailable.');
         }
 
+        $this->ensureUpdateSettings();
         $this->progress->begin($type);
         $this->progress->update($stage, 'working', $startPercent);
 

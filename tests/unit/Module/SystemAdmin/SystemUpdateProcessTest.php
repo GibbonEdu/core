@@ -926,6 +926,31 @@ class SystemUpdateProcessTest extends TestCase
         $process->run('InnoDB');
     }
 
+    public function testMissingUpdateSettingsAreCreatedBeforeTheUpdateWritesToThem(): void
+    {
+        $events = [];
+        [$settings, $state] = $this->createSettingGateway($events);
+
+        $updater = $this->createMock(Updater::class);
+        $updater->versionCode = '30.0.00';
+        $updater->method('isCuttingEdge')->willReturn(false);
+
+        $versionCatalog = $this->createMock(VersionCatalog::class);
+        $versionCatalog->method('getNextRelease')->willReturn(['filePath' => 'gibbon-30.0.01.zip']);
+
+        [$downloader, $fileUpdater] = $this->createInstallingDoubles();
+        $process = $this->createProcess($settings, $updater, $versionCatalog, $downloader, $fileUpdater, $events);
+        $process->run('file');
+
+        $firstWrite = $this->eventPosition($events, 'setting:maintenanceMode:Y');
+        foreach (['fileUpdater', 'fileUpdaterBackup', 'backgroundUpdateProgress', 'cuttingEdgeCommit'] as $name) {
+            $this->assertLessThan($firstWrite, $this->eventPosition($events, 'setting:create:'.$name), $name.' must exist before the update writes to it.');
+        }
+
+        $this->assertSame('30.0.00', $state->values['System Admin/fileUpdaterBackup']);
+        $this->assertSame('idle', $state->values['System Admin/fileUpdater']);
+    }
+
     /**
      * @return array{0: SettingGateway, 1: object{values: array<string, string>, snapshots: array<int, array{0: ?string, 1: string, 2: ?int}>}}
      */
@@ -953,6 +978,15 @@ class SystemUpdateProcessTest extends TestCase
                 }
 
                 return true;
+            });
+        $settings->method('getOrCreateSetting')
+            ->willReturnCallback(function (string $scope, string $name, string $nameDisplay, string $description, string $default = '') use ($state, &$events): string {
+                if (!isset($state->values[$scope.'/'.$name])) {
+                    $state->values[$scope.'/'.$name] = $default;
+                    $events[] = 'setting:create:'.$name;
+                }
+
+                return $state->values[$scope.'/'.$name];
             });
 
         return [$settings, $state];
