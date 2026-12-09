@@ -189,14 +189,14 @@ class BackgroundUpdateProgressCest
         foreach ($actions as $action) {
             $url = '/modules/System Admin/'.$action;
 
-            // A plain GET has no form fields at all.
+            // A plain GET is refused before the script runs.
             $I->amOnPage($url.'?type=regularRelease');
-            $I->seeInCurrentUrl('return=error3');
+            $I->seeInCurrentUrl('return=error0');
 
-            // A single field passes gibbon.php without a token check, so the action itself refuses it.
+            // A single field is refused by gibbon.php without a token check
             $I->amOnModulePage('System Admin', 'update.php');
             $I->sendAjaxPostRequest($url, ['confirm' => 'Y']);
-            $I->seeInCurrentUrl('return=error3');
+            $I->seeInCurrentUrl('return=error9');
 
             // The form fields without a token reach the shared CSRF check and are refused there.
             $I->amOnModulePage('System Admin', 'update.php');
@@ -227,8 +227,12 @@ class BackgroundUpdateProgressCest
         $I->loginAsAdmin();
         $I->amOnModulePage('System Admin', 'update.php');
 
-        // While an update is active, no background submit control is offered, so a second update cannot start
-        $I->dontSeeElement('[hx-post$="Process.php"]');
+        // While an update is active, no background update control is offered, so a second update cannot start.
+        // The composer notice is a separate post and is not one of these controls.
+        $I->dontSeeElement('[hx-post$="updateFilesProcess.php"]');
+        $I->dontSeeElement('[hx-post$="updateProcess.php"]');
+        $I->dontSeeElement('[hx-post$="updateRestoreProcess.php"]');
+        $I->dontSeeElement('[hx-post$="updateCheckProcess.php"]');
 
         // A pending database update is shown as a disabled button while the update runs
         $databaseVersion = (string) $I->grabFromDatabase('gibbonSetting', 'value', [

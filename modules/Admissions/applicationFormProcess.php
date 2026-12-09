@@ -22,6 +22,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 use Gibbon\Http\Url;
 use Gibbon\Data\Validator;
 use Gibbon\Domain\Forms\FormPageGateway;
+use Gibbon\Domain\User\FamilyAdultGateway;
 use Gibbon\Forms\Builder\FormBuilder;
 use Gibbon\Forms\Builder\Processor\FormProcessorFactory;
 use Gibbon\Forms\Builder\Storage\ApplicationFormStorage;
@@ -74,6 +75,19 @@ if (empty($gibbonFormID) || empty($identifier)) {
     if (!$data) {
         header("Location: {$URL->withReturn('error1')}");
         exit;
+    }
+
+    // Only keep a familyID when the account person is already an adult on it
+    if (isset($data['gibbonFamilyID']) && $data['gibbonFamilyID'] !== '') {
+        if ($public || empty($account['gibbonPersonID'])) {
+            unset($data['gibbonFamilyID']);
+        } else {
+            $familyAdult = $container->get(FamilyAdultGateway::class)->selectBy(['gibbonFamilyID' => $data['gibbonFamilyID'], 'gibbonPersonID' => $account['gibbonPersonID'], 'childDataAccess' => 'Y'])->fetch();
+
+            if (empty($familyAdult)) {
+                unset($data['gibbonFamilyID']);
+            }
+        }
     }
 
     // Save data before validation, so users don't lose data?

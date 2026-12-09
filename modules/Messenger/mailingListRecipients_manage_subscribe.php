@@ -20,6 +20,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
 use Gibbon\Forms\Form;
+use Gibbon\Http\Url;
 use Gibbon\Domain\Messenger\MailingListRecipientGateway;
 
 $return = $_GET['return'] ?? '';
@@ -101,8 +102,18 @@ if ($mode == 'subscribe') {
             $form->loadAllValuesFrom($values);
 
             echo $form->getOutput();
+        } elseif ($return == 'success0') {
+            $manageUrl = Url::fromModuleRoute('Messenger', 'mailingListRecipients_manage_subscribe')
+                ->withQueryParams(['mode' => 'manage', 'email' => $email, 'key' => $key]);
+            $page->addAlert(__('Please {linkOpen}click here{linkClose} if you wish to re-subscribe to our mailing lists.', ['linkOpen' => '<a href="'.$manageUrl.'">', 'linkClose' => '</a>']), 'message');
         } else {
-            $page->addAlert(__('Please {linkOpen}click here{linkClose} if you wish to re-subscribe to our mailing lists.', ['linkOpen' => '<a href="'.$session->get('absoluteURL').'/index.php?q=/modules/Messenger/mailingListRecipients_manage_subscribe.php&mode=manage&email='.rawurlencode($email).'&key='.rawurlencode($key).'">', 'linkClose' => '</a>']), 'message');
+            $confirm = Form::create('unsubscribe', $session->get('absoluteURL').'/modules/'.$session->get('module').'/mailingListRecipients_manage_subscribeProcess.php');
+            $confirm->addHiddenValue('address', $session->get('address'));
+            $confirm->addHiddenValue('mode', 'unsubscribe');
+            $confirm->addHiddenValue('email', $email);
+            $confirm->addHiddenValue('key', $key);
+            $confirm->addRow()->addSubmit();
+            echo $confirm->getOutput();
         }
     }
 }

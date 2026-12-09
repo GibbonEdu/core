@@ -99,6 +99,60 @@ class SettingGateway extends QueryableGateway
     }
 
     /**
+     * Get the value of a setting. When the setting does not exist, such as on an install
+     * that predates it, create it with the given details and return its value.
+     *
+     * @param string $scope        The scope of the setting.
+     * @param string $name         The key of the setting.
+     * @param string $nameDisplay  The display name, used only when the setting is created.
+     * @param string $description  The description, used only when the setting is created.
+     * @param string $default      The value the setting is created with.
+     *
+     * @return string The stored value, or $default if the setting still cannot be read.
+     */
+    public function getOrCreateSetting(
+        string $scope,
+        string $name,
+        string $nameDisplay,
+        string $description,
+        string $default = ''
+    ): string {
+        $value = $this->findSettingValue($scope, $name);
+        if ($value !== null) {
+            return $value;
+        }
+
+        // INSERT IGNORE keeps the existing row when a concurrent request has just created it
+        $sql = "INSERT IGNORE INTO gibbonSetting (scope, name, nameDisplay, description, value)
+            VALUES (:scope, :name, :nameDisplay, :description, :value)";
+        $this->db()->statement($sql, [
+            'scope' => $scope,
+            'name' => $name,
+            'nameDisplay' => $nameDisplay,
+            'description' => $description,
+            'value' => $default,
+        ]);
+
+        return $this->findSettingValue($scope, $name) ?? $default;
+    }
+
+    /**
+     * Find the stored value of a setting, or null when the setting does not exist.
+     *
+     * @param string $scope
+     * @param string $name
+     *
+     * @return string|null
+     */
+    private function findSettingValue(string $scope, string $name): ?string
+    {
+        $sql = "SELECT value FROM gibbonSetting WHERE scope=:scope AND name=:name";
+        $result = $this->db()->select($sql, ['scope' => $scope, 'name' => $name]);
+
+        return $result->isNotEmpty() ? (string) $result->fetchColumn() : null;
+    }
+
+    /**
      * Update a setting by the scope and setting name.
      *
      * @param string $scope  The scope of the setting.

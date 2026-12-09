@@ -139,8 +139,14 @@ v30.0.05
 
     Security
         System: added an incremental timeout to failed login attempts
-    
+        System: improved Twig sandboxing of HTML values for user supplied templates
+        System: improved handling of form POST requests and AJAX scripts
+        User Admin: improved cryptograhic handling of password reset keys and salt
+        
     Bug Fixes
+        Behaviour: improved access checks when deleting behaviour records
+        Admissions: improved checks for family selection on admissions accounts
+        System: fixed process scripts so they cannot be opened as a page, and bulk and single-field requests use the same form check
 
 v30.0.04
 --------
@@ -157,6 +163,7 @@ v30.0.04
 
     Bug Fixes
         Admissions: fixed family fields when an account has a family but no person
+        User Admin: fixed password reset so a request runs from the reset form and repeat requests get the same result
 
 v30.0.03
 --------

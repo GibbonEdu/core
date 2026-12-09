@@ -430,7 +430,11 @@ INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description
 //v30.0.05
 ++$count;
 $sql[$count][0] = '30.0.05';
-$sql[$count][1] = "";
+$sql[$count][1] = "
+ALTER TABLE `gibbonPersonReset` MODIFY `key` varchar(64) NOT NULL;end
+UPDATE `gibbonPersonReset` SET `key`=SHA2(`key`, 256) WHERE CHAR_LENGTH(`key`) < 64;end
+UPDATE `gibbonEmailTemplate` SET `templateSubject`=REPLACE(REPLACE(`templateSubject`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html'), `templateBody`=REPLACE(REPLACE(`templateBody`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html') WHERE `templateSubject` LIKE '%raw%' OR `templateBody` LIKE '%raw%';end
+";
 
 //v31.0.00
 ++$count;
@@ -488,4 +492,7 @@ INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description
 INSERT IGNORE INTO `gibbonAction` (`gibbonModuleID`, `name`, `precedence`, `category`, `description`, `URLList`, `entryURL`, `defaultPermissionAdmin`, `defaultPermissionTeacher`, `defaultPermissionStudent`, `defaultPermissionParent`, `defaultPermissionSupport`, `categoryPermissionStaff`, `categoryPermissionStudent`, `categoryPermissionParent`, `categoryPermissionOther`, `menuShow`, `entrySidebar`) VALUES ((SELECT gibbonModuleID FROM gibbonModule WHERE name='Form Groups'), 'View Form Groups_my', 0, 'Form Groups', 'View form groups the user is related to.', 'formGroups.php,formGroups_details.php', 'formGroups.php', 'Y', 'Y', 'Y', 'N', 'Y', 'Y', 'Y', 'N', 'N', 'Y', 'Y');end
 INSERT IGNORE INTO `gibbonPermission` (`gibbonRoleID`, `gibbonActionID`) VALUES (001, (SELECT gibbonActionID FROM gibbonAction WHERE name='View Form Groups_my' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Form Groups')));end
 INSERT IGNORE INTO `gibbonPermission` (`gibbonRoleID`, `gibbonActionID`) VALUES (002, (SELECT gibbonActionID FROM gibbonAction WHERE name='View Form Groups_my' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Form Groups')));end
+ALTER TABLE `gibbonPersonReset` MODIFY `key` varchar(64) NOT NULL;end
+UPDATE `gibbonPersonReset` SET `key`=SHA2(`key`, 256) WHERE CHAR_LENGTH(`key`) < 64;end
+UPDATE `gibbonEmailTemplate` SET `templateSubject`=REPLACE(REPLACE(`templateSubject`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html'), `templateBody`=REPLACE(REPLACE(`templateBody`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html') WHERE `templateSubject` LIKE '%raw%' OR `templateBody` LIKE '%raw%';end
 ";

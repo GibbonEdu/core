@@ -21,12 +21,14 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 namespace Gibbon\View;
 
+use Gibbon\Data\Validator;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\Loader\LoaderInterface;
 use Twig\Sandbox\Sandbox as TwigSandbox;
 use Twig\Sandbox\SecurityNotAllowedFilterError;
 use Twig\Sandbox\SecurityPolicy;
+use Twig\TwigFilter;
 
 /**
  * A sandboxed Twig environment for rendering user-provided Twig template strings.
@@ -36,6 +38,10 @@ use Twig\Sandbox\SecurityPolicy;
  * 
  * In particular, filters that work with arrays or use anonymous functions are
  * not allowed. Functions that include other files are not allowed.
+ *
+ * Variables are escaped by default, and the raw filter is not allowed. To output a
+ * variable that contains HTML, templates can use the sanitize_html filter, which
+ * removes any tags and attributes that are not in the Allowable HTML setting.
  *
  * @version  v30.0.03
  * @since    v27
@@ -48,17 +54,22 @@ class Sandbox
     protected $sandbox;
 
     /**
+     * @var Validator|null
+     */
+    protected $validator;
+
+    /**
      * Create a new sandboxed Twig environment.
      */
-    public function __construct()
+    public function __construct(Validator $validator)
     {
+        $this->validator = $validator;
+
         $loader = new ArrayLoader([
             'sandbox.html.twig' => '',
         ]);
 
-        $env = new Environment($loader, ['cache' => false]);
-
-        $this->sandbox = new TwigSandbox($env, $this->getSecurityPolicy());
+        $this->sandbox = new TwigSandbox($this->createEnvironment($loader), $this->getSecurityPolicy());
     }
 
     /**
@@ -68,9 +79,42 @@ class Sandbox
      */
     public function setLoader(LoaderInterface $loader): void
     {
+        $this->sandbox = new TwigSandbox($this->createEnvironment($loader), $this->getSecurityPolicy());
+    }
+
+    /**
+     * Sanitize a value that contains HTML, keeping only the tags and attributes in the
+     * Allowable HTML setting. Used by the sanitize_html filter.
+     *
+     * @param mixed $value
+     * @return string
+     */
+    public function sanitizeHtml($value): string
+    {
+        if (!is_scalar($value) && !($value instanceof \Stringable)) {
+            return '';
+        }
+
+        // The sanitizer adds line breaks around the HTML it returns, which are not needed
+        return trim($this->validator->sanitizeRichText((string) $value));
+    }
+
+    /**
+     * Create the Twig environment, with the filters that are specific to the sandbox.
+     *
+     * @param LoaderInterface $loader
+     * @return Environment
+     */
+    protected function createEnvironment(LoaderInterface $loader): Environment
+    {
         $env = new Environment($loader, ['cache' => false]);
 
-        $this->sandbox = new TwigSandbox($env, $this->getSecurityPolicy());
+        // Classes that extend the sandbox without calling this constructor have no validator
+        if ($this->validator !== null) {
+            $env->addFilter(new TwigFilter('sanitize_html', [$this, 'sanitizeHtml'], ['is_safe' => ['html']]));
+        }
+
+        return $env;
     }
 
     /**
@@ -116,7 +160,7 @@ class Sandbox
     {
         $policy = new SecurityPolicy(
             allowedTags: ['if', 'for', 'set', 'with'],
-            allowedFilters: ['abs','capitalize','country_name','currency_name','currency_symbol','date','date_modify','default','escape','first','format','format_currency','format_date','format_datetime','format_number','format_time','join','keys','language_name','last','length','locale_name','lower','merge','nl2br','number_format','raw','replace','round','slug','spaceless','split','title','trim','upper','url_encode'],
+            allowedFilters: ['abs','capitalize','country_name','currency_name','currency_symbol','date','date_modify','default','escape','first','format','format_currency','format_date','format_datetime','format_number','format_time','join','keys','language_name','last','length','locale_name','lower','merge','nl2br','number_format','replace','round','sanitize_html','slug','spaceless','split','title','trim','upper','url_encode'],
             allowedFunctions: ['range','date','random','min','max','cycle'],
         );
         $policy->setStrict(true);
