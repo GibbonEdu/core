@@ -25,7 +25,7 @@ use Gibbon\Domain\User\RoleGateway;
 // Gibbon system-wide include
 require_once './gibbon.php';
 
-$gibbonRoleID = $_GET['gibbonRoleID'] ?? '';
+$gibbonRoleID = $_POST['gibbonRoleID'] ?? '';
 $gibbonRoleID = str_pad(intval($gibbonRoleID), 3, '0', STR_PAD_LEFT);
 
 $session->set('pageLoads', null);

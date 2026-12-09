@@ -37,7 +37,7 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
 } else {
     // Proceed!
     $name = $session->get('preferredName').' '.$session->get('surname');
-    $phoneNumber = $_GET['phoneNumber'] ?? '';
+    $phoneNumber = ($_POST['smsTestCountryCode'] ?? '').($_POST['smsTest'] ?? '');
     
     $body = __('{name} sent you a test SMS via {system}', ['name' => $name, 'system' => $session->get('systemName')]);
 
