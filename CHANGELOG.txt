@@ -100,6 +100,7 @@ v31.0.00
         System: fixed uploaded user photos not being resized in User Admin
         System: fixed handling of array values in localeFriendlySort method in DatabaseFormFactory
         System: renamed ca_CA locale to ca_ES and updated locale files
+        Markbook: fixed column reordering when weighted summary columns are displayed
         System: fixed translations failing where setlocale() cannot activate the system locale by falling back to reading .mo catalogs in PHP
         System: fixed the Docker development environment and test scripts failing on Windows hosts
         System: fixed handling of log filters and stored log details
