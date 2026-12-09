@@ -41,12 +41,6 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/update.php') 
     $updater = $container->get(Updater::class);
     $settingGateway = $container->get(SettingGateway::class);
     
-    if (($_POST['confirm'] ?? '') !== 'Y' || empty($_POST['address'])) {
-        $URL .= '&return=error3';
-        header("Location: {$URL}");
-        exit;
-    }
-    
     if (!$updater->isComposerUpdateRequired()) {
         $URL .= '&return=error3';
         header("Location: {$URL}");
