@@ -318,9 +318,14 @@ require_once __DIR__ . '/src/MarkbookColumn.php';
         <script type='text/javascript'>
             $(document).ready(function(){
                 $("#myTable").on('dragtablestop', function( event ) {
+                    // The save handler skips the Student header before validating the Markbook column IDs.
+                    const order = $(this).find('thead tr:first').children('th.firstColumn, th.marksColumn').map(function() {
+                        return this.getAttribute('data-header');
+                    }).get();
+
                     $.ajax({
                         url: "<?php echo $session->get('absoluteURL') ?>/modules/Markbook/markbook_viewAjax.php",
-                        data: { order: $(this).dragtable('order'), sequence: <?php echo $markbook->getMinimumSequenceNumber(); ?> },
+                        data: { order: order, sequence: <?php echo $markbook->getMinimumSequenceNumber(); ?> },
                         method: "POST",
                     })
                     .done(function( data ) {
