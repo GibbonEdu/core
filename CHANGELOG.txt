@@ -24,9 +24,10 @@ v30.0.05
 
     Security
         System: added an incremental timeout to failed login attempts
-        User Admin: password reset keys are now stored as a hash, and the salt for new passwords uses a secure random number generator
-        System: email templates can no longer use the raw filter, use the new sanitize_html filter to output HTML from a variable (existing templates are updated automatically)
-    
+        System: improved Twig sandboxing of HTML values for user supplied templates
+        System: improved handling of form POST requests and AJAX scripts
+        User Admin: improved cryptograhic handling of password reset keys and salt
+        
     Bug Fixes
         Behaviour: improved access checks when deleting behaviour records
         Admissions: improved checks for family selection on admissions accounts
@@ -54,7 +55,7 @@ v30.0.03
 --------
 
     Changes With Important Notices
-        Please note, this version still supports PHO 8.0, but future versions 
+        Please note, this version still supports PHP 8.0, but future versions 
         from v30.0.04 onward will require PHP 8.2+
 
     Security
