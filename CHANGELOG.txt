@@ -40,6 +40,7 @@ v31.0.00
         System: added a User module to organise user preferences and settings
         System: enabled configuring the time format as 12-hour clock or 24-hour clock in System Settings
         System: added Peruvian Sol as a currency option
+        System: added the remaining current ISO 4217 currencies as currency options
         System: ensured Twig cache is turned off for Development installs
         System: added a new fileHandler class to track and monitor file uploads
         System: added next year and previous year buttons to the Year Switcher
