@@ -147,7 +147,7 @@ class StaffAttendanceStatus
                     // Current class location
                     $presentMessage .= '<li>'.__('Currently in {class}, {room}.', [
                         'class' => Format::courseClassName($currentClass['courseNameShort'], $currentClass['classNameShort']),
-                        'room'  => $currentClass['roomName'] ?? __('No Facility')
+                        'room'  => !empty($currentClass['roomName']) ? $currentClass['roomName'] : __('No Facility')
                     ]).'</li>';
                     $locationDetermined = true;
                 }
@@ -161,7 +161,7 @@ class StaffAttendanceStatus
 
             foreach ($staffDutyList as $duty) {
                 if ($duty['dayOfWeek'] == $weekday && $duty['timeStart'] <= $currentTime && $duty['timeEnd'] > $currentTime) {
-                    $presentMessage .= '<li>'.__('Currently on duty in {dutyLocation}.', ['duty' => $duty['name']]).'</li>';
+                    $presentMessage .= '<li>'.__('Currently on duty in {dutyLocation}.', ['dutyLocation' => $duty['name']]).'</li>';
                     $locationDetermined = true;
                     break;
                 }
@@ -199,14 +199,14 @@ class StaffAttendanceStatus
                 if ($cover['date'] == $today && $cover['timeStart'] <= $currentTime && $cover['timeEnd'] > $currentTime) {
                     $coveringFor = !empty($cover['surnameAbsence']) ? Format::name($cover['titleAbsence'], $cover['preferredNameAbsence'], $cover['surnameAbsence'], 'Staff', false, true) : Format::name($cover['titleStatus'], $cover['preferredNameStatus'], $cover['surnameStatus'], 'Staff', false, true);
                     
-                    $location = $cover['roomName'] ?? __('No Facility');
+                    $location = !empty($cover['roomName']) ? $cover['roomName'] : __('No Facility');
 
                     // Handle room changes
                     if (!empty($cover['spaceChanged'])) {
-                        $location = $cover['roomNameChange'] ?? __('No Facility');
+                        $location = !empty($cover['roomNameChange']) ? $cover['roomNameChange'] : __('No Facility');
                     }
 
-                    $presentMessage .= '<li>'.__('Currently covering {context} for {person} in{room}.', [
+                    $presentMessage .= '<li>'.__('Currently covering {context} for {person} in {room}.', [
                         'context' => __($cover['contextName']),
                         'person'  => $coveringFor,
                         'room'    => $location

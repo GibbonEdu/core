@@ -432,7 +432,7 @@ INSERT INTO `gibbonAction` (`gibbonActionID`, `gibbonModuleID`, `name`, `precede
 (0001018, 0146, 'Manage Student Alerts_all', 2, 'Alerts', 'Manage, create, edit and approve all student alerts.', NULL, 'studentAlerts_manage.php,studentAlerts_add.php,studentAlerts_edit.php,studentAlerts_delete.php,studentAlerts_manage_status.php,studentAlerts_manage_view.php', 'studentAlerts_manage.php', 'Y', 'Y', 'Y', 'N', 'N', 'N', 'N', 'Y', 'N', 'N', 'N'),
 (0001019, 0146, 'Manage Student Alerts_headOfYear', 1, 'Alerts', 'Manage, create, edit and approve all alerts for a given year group.', NULL, 'studentAlerts_manage.php,studentAlerts_add.php,studentAlerts_edit.php,studentAlerts_delete.php,studentAlerts_manage_status.php,studentAlerts_manage_view.php', 'studentAlerts_manage.php', 'Y', 'Y', 'Y', 'N', 'N', 'N', 'N', 'Y', 'N', 'N', 'N'),
 (0001020, 0146, 'Student Alerts by Form Group', 0, 'Reports', 'View all alerts for a given form group.', NULL, 'report_alertsByFormGroup.php', 'report_alertsByFormGroup.php', 'Y', 'Y', 'Y', 'N', 'N', 'N', 'N', 'Y', 'N', 'N', 'N'),
-(0001021, 0147, 'View Calendar', 1, 'Calendar', 'View a calendar of school dates and events.', '', 'calendar_view.php', 'calendar_view.php', 'Y', 'Y', 'Y', 'Y', 'N', 'N', 'N', 'Y', 'Y', 'Y', 'Y'),
+(0001021, 0147, 'View Calendar', 1, 'Calendar', 'View a calendar of school dates and events.', '', 'calendar_view.php,calendar_event_view.php', 'calendar_view.php', 'Y', 'Y', 'Y', 'Y', 'N', 'N', 'N', 'Y', 'Y', 'Y', 'Y'),
 (0001022, 0147, 'Manage Calendars_all', 1, 'Administration', 'Enables users to add and edit events on any calendar.', '', 'calendar_manage.php,calendar_manage_addEdit.php,calendar_manage_delete.php,calendar_eventTypes_manage.php, calendar_eventTypes_manage_addEdit.php', 'calendar_manage.php', 'Y', 'Y', 'Y', 'N', 'N', 'N', 'N', 'Y', 'N', 'N', 'N'),
 (0001023, 0147, 'Manage Events_all', 1, 'Administration', 'Manage, create and edit all Calendar events.', '', 'calendar_event_manage.php, calendar_event_add.php, calendar_event_edit.php, calendar_event_delete.php, calendar_event_view.php, calendar_event_participants.php, calendar_event_participants_add.php, calendar_event_participants_edit.php, calendar_event_participants_delete.php', 'calendar_event_manage.php', 'Y', 'Y', 'Y', 'N', 'N', 'N', 'N', 'Y', 'N', 'N', 'N'),
 (0001024, 0147, 'Manage Events_my', 0, 'Administration', 'Allows users to create and edit thier own calendar events.', '', 'calendar_event_manage.php, calendar_event_add.php, calendar_event_edit.php, calendar_event_delete.php, calendar_event_view.php, calendar_event_participants.php, calendar_event_participants_add.php, calendar_event_participants_edit.php, calendar_event_participants_delete.php', 'calendar_event_manage.php', 'Y', 'Y', 'Y', 'Y', 'N', 'N', 'Y', 'Y', 'N', 'N', 'N'),
@@ -5962,7 +5962,11 @@ INSERT INTO `gibbonSetting` (`gibbonSettingID`, `scope`, `name`, `nameDisplay`, 
 (00359, 'Finance', 'pettyCashDefaultAction', 'Default Action Required', '', 'None'),
 (00360, 'Behaviour', 'observationDescriptors', 'Observation Descriptors', 'Allowable choices for observation behaviour', ''),
 (00361, 'Application Form', 'successMessage', 'Success Message', 'Customised text to display when an application is succesfully submitted', 'Your application was successfully submitted. Please read the information in the green box above the application form for additional information.'),
-(00362, 'Staff', 'staffDutyTypes', 'Staff Duty Types', 'A comma-separated list.', 'Supervision,Other');
+(00362, 'Staff', 'staffDutyTypes', 'Staff Duty Types', 'A comma-separated list.', 'Supervision,Other'),
+(00363, 'System Admin', 'fileUpdater', 'File Updater Status', 'Tracks the current stage of the file updater.', 'idle'),
+(00364, 'System Admin', 'fileUpdaterBackup', 'File Updater Backup', 'Version number of the previous installed version.', ''),
+(00365, 'System Admin', 'backgroundUpdateProgress', 'Background Update Progress', '', ''),
+(00366, 'System Admin', 'cuttingEdgeCommit', 'Cutting Edge Commit', 'The GitHub commit of the installed Cutting Edge code, used to check for newer commits on the same version. Blank means unknown.', '');
 
 -- --------------------------------------------------------
 
@@ -9090,7 +9094,7 @@ ALTER TABLE `gibbonSchoolYearTerm`
 -- AUTO_INCREMENT for table `gibbonSetting`
 --
 ALTER TABLE `gibbonSetting`
-  MODIFY `gibbonSettingID` int(5) UNSIGNED ZEROFILL NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=363;
+  MODIFY `gibbonSettingID` int(5) UNSIGNED ZEROFILL NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=367;
 
 --
 -- AUTO_INCREMENT for table `gibbonSpace`

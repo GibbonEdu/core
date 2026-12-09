@@ -146,6 +146,7 @@ if (!$proceed) {
                 if ($values['status'] == 'Incomplete') {
                     $actions->addAction('edit', __('Edit'))
                         ->setURL('/modules/Admissions/applicationForm.php');
+                    return;
                 } else {
                     $actions->addAction('view', __('View'))
                         ->setURL('/modules/Admissions/applicationForm.php');
