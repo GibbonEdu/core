@@ -274,7 +274,7 @@ class OverviewPage extends ProfilePage implements ContainerAwareInterface
                     $formGroup = $this->formGroupGateway->getByID($row['gibbonFormGroupID']);
                     $output = '';
                     if (!empty($formGroup)) {
-                        if (Access::allows('Form Groups', 'View Form Groups_all')) {
+                        if (Access::allows('Form Groups', 'formGroups_details')) {
                             $output .= Format::link('./index.php?q=/modules/Form Groups/formGroups_details.php&gibbonFormGroupID='.$formGroup['gibbonFormGroupID'], $formGroup['name']);
                         } else {
                             $output .= $formGroup['name'];
@@ -293,7 +293,7 @@ class OverviewPage extends ProfilePage implements ContainerAwareInterface
                     $tutors = $this->formGroupGateway->selectTutorsByFormGroup($row['gibbonFormGroupID'])->fetchAll();
 
                     foreach ($tutors as $tutor) {
-                        if (Access::allows('Staff', 'Staff Directory_brief')) {
+                        if (Access::allows('Staff', 'staff_view_details')) {
                             $output .= Format::nameLinked($tutor['gibbonPersonID'], '', $tutor['preferredName'], $tutor['surname'], 'Staff', false, true);
                         } else {
                             $output .= Format::name($tutor['title'], $tutor['preferredName'], $tutor['surname'], 'Staff');
@@ -323,7 +323,7 @@ class OverviewPage extends ProfilePage implements ContainerAwareInterface
                 if (!empty($yearGroup) && !empty($yearGroup['gibbonPersonIDHOY'])) {
                     $hoy = $this->userGateway->getByID($yearGroup['gibbonPersonIDHOY']);
                     if (!empty($hoy) && $hoy['status'] == 'Full') {
-                        if (Access::allows('Staff', 'Staff Directory_brief')) {
+                        if (Access::allows('Staff', 'staff_view_details')) {
                             return Format::nameLinked($hoy['gibbonPersonID'], $hoy['title'], $hoy['preferredName'], $hoy['surname'], 'Staff');
                         } else {
                             return Format::name($hoy['title'], $hoy['preferredName'], $hoy['surname'], 'Staff');
@@ -413,7 +413,7 @@ class OverviewPage extends ProfilePage implements ContainerAwareInterface
             return '';
         }
 
-        $canViewStaff = Access::allows('Staff', 'Staff Directory_brief');
+        $canViewStaff = Access::allows('Staff', 'staff_view_details');
         $criteria = $this->studentGateway->newQueryCriteria();
 
         $output = '<h4>';
@@ -452,17 +452,17 @@ class OverviewPage extends ProfilePage implements ContainerAwareInterface
                 ->sortable(['surname', 'preferredName'])
                 ->width('20%')
                 ->format(function ($person) use ($canViewStaff) {
-                    $text = Format::name('', $person['preferredName'], $person['surname'], 'Staff', false, true);
-                    $url = './index.php?q=/modules/Staff/staff_view_details.php&gibbonPersonID='.$person['gibbonPersonID'];
                     return $canViewStaff
-                        ? Format::link($url, $text, ['class' => 'font-bold underline leading-normal'])
-                        : $text;
+                        ? Format::nameLinked($person['gibbonPersonID'], '', $person['preferredName'], $person['surname'], 'Staff', false, true)
+                        : Format::name('', $person['preferredName'], $person['surname'], 'Staff', false, true);
                 });
         } else {
             $table->addColumn('fullName', __('Name'))
                 ->notSortable()
-                ->format(function ($person) {
-                    return Format::name('', $person['preferredName'], $person['surname'], 'Staff', false, true);
+                ->format(function ($person) use ($canViewStaff) {
+                    return $canViewStaff
+                        ? Format::nameLinked($person['gibbonPersonID'], '', $person['preferredName'], $person['surname'], 'Staff', false, true)
+                        : Format::name('', $person['preferredName'], $person['surname'], 'Staff', false, true);
                 });
             $table->addColumn('email', __('Email'))
                 ->notSortable()
