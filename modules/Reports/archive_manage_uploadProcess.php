@@ -22,6 +22,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 use Gibbon\FileUploader;
 use Gibbon\Domain\Students\StudentGateway;
 use Gibbon\Contracts\Filesystem\FileHandler;
+use Gibbon\Filesystem\FileValidator;
 use Gibbon\Module\Reports\Domain\ReportArchiveEntryGateway;
 use Gibbon\Module\Reports\Domain\ReportArchiveGateway;
 use Gibbon\Data\Validator;
@@ -66,10 +67,11 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
     }
 
     $file = $validator->sanitizeFilename($file);
-    $allowedPath = $archive['path'] . '/temp/' . $file;
 
     $absolutePath = $session->get('absolutePath');
-    if (empty($file) || !is_file($absolutePath.'/'.$allowedPath)) {
+    $fileUploader = new FileUploader($pdo, $session);
+    $allowedRealPath = FileValidator::resolveStoredPath($absolutePath, FileValidator::trimPath($archive['path'], 'temp/'.$file));
+    if (empty($file) || $allowedRealPath === null) {
         $URL .= '&return=error1';
         header("Location: {$URL}");
         exit;
@@ -79,13 +81,12 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
     $reportIdentifier = $validator->sanitizeAlphaNumeric($reportIdentifier, true);
     $reportFolder = $gibbonSchoolYearID.'-'.$reportIdentifier;
 
-    $destinationFolder = $archive['path'].'/'.$gibbonSchoolYearID.'-'.$reportIdentifier;
-    if (!is_dir($absolutePath.$destinationFolder)) {
-        mkdir($absolutePath.$destinationFolder, 0755, true);
+    $destinationFolder = FileValidator::trimPath($archive['path'], $gibbonSchoolYearID.'-'.$reportIdentifier);
+    if (!is_dir($absolutePath.'/'.$destinationFolder)) {
+        mkdir($absolutePath.'/'.$destinationFolder, 0755, true);
     }
 
-    $fileUploader = new FileUploader($pdo, $session);
-    $reports = $fileUploader->uploadFromZIP($absolutePath.'/'.$allowedPath, $destinationFolder, ['pdf']);
+    $reports = $fileUploader->uploadFromZIP($allowedRealPath, $destinationFolder, ['pdf']);
 
     $partialFail = false;
     $count = 0;
@@ -117,7 +118,10 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
 
         // Optionally overwrite exiting files or skip them
         if (!empty($existingReport) && $overwrite == 'Y') {
-            unlink($absolutePath.'/'.$archive['path'].'/'.$existingReport['filePath']);
+            $existingRealPath = FileValidator::resolveStoredPath($absolutePath, FileValidator::trimPath($archive['path'], $existingReport['filePath'] ?? ''));
+            if ($existingRealPath !== null) {
+                unlink($existingRealPath);
+            }
         } elseif (!empty($existingReport) && $overwrite == 'N') {
             unlink($report['absolutePath']);
             continue;
@@ -155,8 +159,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
         }
     }
 
-    if (file_exists($absolutePath.'/'.$allowedPath)) {
-        unlink($absolutePath.'/'.$allowedPath);
+    if (is_file($allowedRealPath)) {
+        unlink($allowedRealPath);
     }
 
     $URL .= $partialFail

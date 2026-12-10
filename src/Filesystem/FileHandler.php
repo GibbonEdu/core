@@ -53,15 +53,19 @@ class FileHandler implements FileHandlerInterface
      */
     public function recordFileUpload(array $metaData, string $foreignTable, int|string $foreignTableID, string $foreignColumn)
     {
-        // Begin database transaction
-        $this->db->beginTransaction();
-
-        // Validate file exists at filePath
-        if (!file_exists($metaData['absolutePath'])) {
+        $relativePath = FileValidator::trimPath((string) ($metaData['filePath'] ?? ''));
+        $realPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
+        if ($realPath === null) {
             return false;
         }
 
+        $metaData['filePath'] = $relativePath;
+
+        // Begin database transaction
+        $this->db->beginTransaction();
+
         $oldFile = $this->filePointerGateway->getFileAndPointerID($foreignTable, $foreignTableID, $foreignColumn);
+        $oldFilePath = null;
 
         if (empty($oldFile)) {
             // Insert record into gibbonFile table
@@ -98,14 +102,17 @@ class FileHandler implements FileHandlerInterface
             }
 
             // Store old file path for deletion after transaction commits
-            $oldFilePath = $this->session->get('absolutePath') . '/' . $oldFile['filePath'];
+            $oldFilePath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), (string) ($oldFile['filePath'] ?? ''));
+            if ($oldFilePath === $realPath) {
+                $oldFilePath = null;
+            }
         }
 
         // All operations succeeded, commit the transaction
         $this->db->commit();
 
         // Delete old file only after successful commit (for updates only)
-        if (!empty($oldFilePath) && file_exists($oldFilePath)) {
+        if (!empty($oldFilePath)) {
             unlink($oldFilePath);
         }
 
@@ -115,11 +122,19 @@ class FileHandler implements FileHandlerInterface
 
     protected function insertAndUpdateFile(array $metaData, $gibbonFileID = null)
     {
+        $relativePath = FileValidator::trimPath((string) ($metaData['filePath'] ?? ''));
+        $realPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
+        if ($realPath === null) {
+            return false;
+        }
+
         // Calculate SHA-256 checksum
-        $checksum = hash_file('sha256', $metaData['absolutePath']);
+        $checksum = hash_file('sha256', $realPath);
         if ($checksum === false) {
             return false;
         }
+
+        $metaData['filePath'] = $relativePath;
 
         // Build data array with all fields
         $data = [
@@ -181,6 +196,7 @@ class FileHandler implements FileHandlerInterface
         // Check if the file has any other pointers
         $pointersExist = $this->filePointerGateway->countPointersByFileID($gibbonFileID)->fetch();
         $pointerCount = $pointersExist['count'];
+        $absolutePath = null;
 
         if ($pointerCount == 0) {
             // Delete the record from gibbonFile table
@@ -190,79 +206,17 @@ class FileHandler implements FileHandlerInterface
             }
                 
             // Store file path for deletion after transaction commits
-            $absolutePath = $this->session->get('absolutePath') . '/' . $filePath;
+            $absolutePath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), (string) $filePath);
         }
 
         // All operations succeeded, commit the transaction
         $this->db->commit();
 
         // Delete physical file only after successful commit (if no other pointers existed)
-        if ($pointerCount == 0 &&!empty($absolutePath) && file_exists($absolutePath)) {
+        if ($pointerCount == 0 && !empty($absolutePath)) {
             unlink($absolutePath);
         }
         
         return true;
     }
-
-    ////-/-/--/-/-/-/-/ FOR PHASE-2 /-/-/-/--/--//
-
-    //  /**
-    //  * Verify file integrity by comparing stored checksum with recalculated checksum
-    //  *
-    //  * @param int $gibbonFileID The file record ID to verify
-    //  * @return bool True if checksums match, false if mismatch or file missing
-    //  */
-
-    // public function verifyFileIntegrity($gibbonFileID)
-    // {
-        
-    //     $file = $this->fileGateway->getByID($gibbonFileID);
-        
-    //     if (empty($file)) {
-    //         return false;
-    //     }
-
-    //     $storedChecksum = $file['checksum'];
-    //     $filePath = $file['filePath'];
-        
-    //     // Construct absolute path from stored relative filePath
-    //     $absolutePath = $this->session->get('absolutePath') . '/' . $filePath;
-        
-    //     // Check if file exists at absolute path
-    //     if (!file_exists($absolutePath)) {
-    //         return false;
-    //     }
-        
-    //     // Recalculate checksum from file at absolute path
-    //     $calculatedChecksum = hash_file('sha256', $absolutePath);
-        
-    //     if (empty($calculatedChecksum)) {
-    //         return false;
-    //     }
-        
-    //     // Compare stored and calculated checksums
-    //     return $storedChecksum === $calculatedChecksum;
-    // }
-
-    //  /**
-    //  * Query all file records where the file no longer exists on the filesystem
-    //  *
-    //  * @return array of records
-    //  */
-    // public function selectOrphanedFileRecords()
-    // {
-    //     // Query all records from gibbonFile
-    //     $allFiles = $this->fileGateway->selectAllFileRecords();
-
-    //     // Filter to records where file does not exist
-    //     $orphanedRecords = [];
-    //     foreach ($allFiles as $file) {
-    //         $fullPath = $this->session->get('absolutePath'). '/' . $file['filePath'];
-    //         if (!file_exists($fullPath)) {
-    //             $orphanedRecords[] = $file;
-    //         }
-    //     }
-
-    //     return $orphanedRecords;
-    // }
 }

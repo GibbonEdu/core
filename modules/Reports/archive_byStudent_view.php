@@ -42,34 +42,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_byStudent_
     $search = $_GET['search'] ?? '';
 
     $page->return->addReturns(['error3' => __('The selected record does not exist, or you do not have access to it.')]);
-    if ($highestAction == 'View by Student') {
-        $student =  $container->get(StudentGateway::class)->selectActiveStudentByPerson($gibbonSchoolYearID, $gibbonPersonID)->fetch();
 
-        if (empty($student) && $allStudents == 'on') {
-            $student = $container->get(UserGateway::class)->getByID($gibbonPersonID);
-        }
-
-        $page->breadcrumbs->add(__('View by Student'), 'archive_byStudent.php')
-            ->add(Format::name('', $student['preferredName'] ?? __('Unknown'), $student['surname'] ?? __('Student'), 'Student'));
-    } else if ($highestAction == 'View Reports_myChildren') {
-        $studentGateway = $container->get(StudentGateway::class);
-
-        $children = $studentGateway
-            ->selectAnyStudentsByFamilyAdult($gibbonSchoolYearID, $session->get('gibbonPersonID'))
-            ->fetchGroupedUnique();
-
-        if (!empty($children[$gibbonPersonID])) {
-            $student = $container->get(UserGateway::class)->getByID($gibbonPersonID);
-
-            $page->breadcrumbs
-                ->add(__('View Reports'), 'archive_byFamily.php')
-                ->add(Format::name('', $student['preferredName'], $student['surname'], 'Student'));
-        }
-    } else if ($highestAction == 'View Reports_mine') {
+    if ($highestAction == 'View Reports_mine') {
         $gibbonPersonID = $session->get('gibbonPersonID');
-        $student =  $container->get(StudentGateway::class)->selectActiveStudentByPerson($gibbonSchoolYearID, $gibbonPersonID)->fetch();
-
-        $page->breadcrumbs->add(__('View Reports'));
     }
 
     if (empty($gibbonPersonID)) {
@@ -77,9 +52,38 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_byStudent_
         return;
     }
 
+    $student = null;
+    if ($highestAction == 'View by Student') {
+        $student = $container->get(StudentGateway::class)->selectActiveStudentByPerson($gibbonSchoolYearID, $gibbonPersonID)->fetch();
+        if (empty($student) && $allStudents == 'on') {
+            $student = $container->get(UserGateway::class)->getByID($gibbonPersonID);
+        }
+    } else if ($highestAction == 'View Reports_myChildren') {
+        $children = $container->get(StudentGateway::class)
+            ->selectAnyStudentsByFamilyAdult($gibbonSchoolYearID, $session->get('gibbonPersonID'))
+            ->fetchGroupedUnique();
+        if (!empty($children[$gibbonPersonID])) {
+            $student = $container->get(UserGateway::class)->getByID($gibbonPersonID);
+        }
+    } else if ($highestAction == 'View Reports_mine') {
+        $student = $container->get(StudentGateway::class)->selectActiveStudentByPerson($gibbonSchoolYearID, $gibbonPersonID)->fetch();
+    }
+
     if (empty($student)) {
         $page->addError(__('You do not have access to this action.'));
         return;
+    }
+
+    if ($highestAction == 'View by Student') {
+        $page->breadcrumbs
+            ->add(__('View by Student'), 'archive_byStudent.php')
+            ->add(Format::name('', $student['preferredName'], $student['surname'], 'Student'));
+    } else if ($highestAction == 'View Reports_myChildren') {
+        $page->breadcrumbs
+            ->add(__('View Reports'), 'archive_byFamily.php')
+            ->add(Format::name('', $student['preferredName'], $student['surname'], 'Student'));
+    } else {
+        $page->breadcrumbs->add(__('View Reports'));
     }
 
     if (!empty($search) || !empty($gibbonYearGroupID) || !empty($gibbonFormGroupID) || !empty($allStudents)) {

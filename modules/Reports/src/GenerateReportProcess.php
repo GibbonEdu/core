@@ -32,6 +32,7 @@ use Gibbon\Module\Reports\Domain\ReportArchiveGateway;
 use Gibbon\Module\Reports\Renderer\ReportRendererInterface;
 use Gibbon\Module\Reports\Renderer\MpdfRenderer;
 use Gibbon\Module\Reports\Renderer\TcpdfRenderer;
+use Gibbon\Filesystem\FileValidator;
 use League\Container\ContainerAwareInterface;
 use League\Container\ContainerAwareTrait;
 
@@ -88,7 +89,7 @@ class GenerateReportProcess extends BackgroundProcess implements ContainerAwareI
 
             // Render the Report: Batch
             $path = $archiveFile->getBatchFilePath($gibbonReportID, $contextData);
-            $renderer->render($template, $reports, $this->absolutePath.$archive['path'].'/'.$path);
+            $renderer->render($template, $reports, $this->absolutePath.'/'.FileValidator::trimPath($archive['path'], $path));
 
             // Update the Archive: Batch
             $reportArchiveEntryGateway->insertAndUpdate([
@@ -109,7 +110,7 @@ class GenerateReportProcess extends BackgroundProcess implements ContainerAwareI
                 if ($student = $studentGateway->getByID($identifier)) {
                     // Render the Report: Single
                     $path = $archiveFile->getSingleFilePath($gibbonReportID, $student['gibbonYearGroupID'], $identifier);
-                    $renderer->render($template, [$studentReport], $this->absolutePath.$archive['path'].'/'.$path);
+                    $renderer->render($template, [$studentReport], $this->absolutePath.'/'.FileValidator::trimPath($archive['path'], $path));
 
                     // Update the Archive: Single
                     $reportArchiveEntryGateway->insertAndUpdate([
