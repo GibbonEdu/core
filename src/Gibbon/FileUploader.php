@@ -121,7 +121,7 @@ class FileUploader
         $filename = basename($filename);
         $filename = preg_replace(static::$illegalCharactersRegex, '', $filename);
 
-        $destinationFolder = trim($destinationFolder, '/');
+        $destinationFolder = FileValidator::trimPath($destinationFolder);
 
         // Check the existence of the temp file to upload
         if (empty($sourcePath) || !file_exists($sourcePath)) {
@@ -152,12 +152,13 @@ class FileUploader
 
         // Determine the uploaded file name and path
         $destinationName = $this->getRandomizedFilename($filename, $destinationFolder);
-        $destinationPath = $absolutePath.'/'.$destinationFolder.'/'.$destinationName;
+        $relativePath = $destinationFolder.'/'.$destinationName;
+        $destinationPath = $absolutePath.'/'.$relativePath;
 
         // Perform the upload, return the relative uplaods path
         if (move_uploaded_file($sourcePath, $destinationPath)) {
             $this->errorCode = UPLOAD_ERR_OK;
-            return $destinationFolder.'/'.$destinationName;
+            return $relativePath;
         } else {
             $this->errorCode = UPLOAD_ERR_CANT_WRITE;
             return false;
@@ -220,7 +221,7 @@ class FileUploader
         }
 
         $allowedExtensions = !empty($allowedExtensions) ? $allowedExtensions : $this->getFileExtensions();
-        $destinationFolder = trim($destinationFolder, '/');
+        $destinationFolder = FileValidator::trimPath($destinationFolder);
         $absolutePath = $this->session->get('absolutePath');
 
         // Create the destination folder if it doesn't exit
@@ -251,14 +252,15 @@ class FileUploader
                 }
 
                 $destinationName = $this->getRandomizedFilename(basename($filename), $absolutePath.'/'.$destinationFolder);
+                $relativePath = $destinationFolder.'/'.$destinationName;
 
-                if (@copy('zip://'.$path.'#'.$filename, $absolutePath.'/'.$destinationFolder.'/'.$destinationName)) {
+                if (@copy('zip://'.$path.'#'.$filename, $absolutePath.'/'.$relativePath)) {
                     $files[] = [
                         'filename' => $destinationName,
                         'extension' => $extension,
                         'originalName' => basename($filename),
-                        'relativePath' => $destinationFolder.'/'.$destinationName,
-                        'absolutePath' => $absolutePath.'/'.$destinationFolder.'/'.$destinationName,
+                        'relativePath' => $relativePath,
+                        'absolutePath' => $absolutePath.'/'.$relativePath,
                     ];
                 }
             }
@@ -609,7 +611,7 @@ class FileUploader
      */
     public function getFileMetaData($uploadedPath)
     {
-        $uploadedPath = str_replace('\\', '/', trim((string) $uploadedPath));
+        $uploadedPath = FileValidator::trimPath((string) $uploadedPath);
         $fullPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $uploadedPath);
         if ($fullPath === null) {
             return null;

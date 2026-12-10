@@ -59,12 +59,13 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/templates_assets_c
     }
     
     $absolutePath = rtrim(str_replace('\\', '/', $session->get('absolutePath')), '/');
-    $customAssetPath = rtrim(str_replace('\\', '/', $container->get(SettingGateway::class)->getSettingByScope('Reports', 'customAssetPath')), '/');
-    $templateFile = str_replace('\\', '/', $data['templateFile'] ?? '');
+    $customAssetPath = $container->get(SettingGateway::class)->getSettingByScope('Reports', 'customAssetPath');
+    $templatesPath = $absolutePath.'/'.FileValidator::trimPath($customAssetPath ?? '', 'templates');
+    $templateFile = FileValidator::trimPath($data['templateFile'] ?? '');
 
     $sourceBase = $data['type'] == 'Core'
         ? $absolutePath.'/modules/Reports/templates'
-        : $absolutePath.$customAssetPath.'/templates';
+        : $templatesPath;
     $sourcePath = FileValidator::realPathInside($sourceBase.'/'.$templateFile, $sourceBase);
 
     // Confirm the source file is inside its template folder
@@ -74,7 +75,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/templates_assets_c
         exit;
     }
 
-    $sourceDir = trim(str_replace('reports/', '', dirname($templateFile)), '/');
+    $sourceDir = FileValidator::trimPath(str_replace('reports/', '', dirname($templateFile)));
     if ($sourceDir == '.') {
         $sourceDir = '';
     }
@@ -84,8 +85,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/templates_assets_c
         exit;
     }
 
-    $templatesPath = $absolutePath.$customAssetPath.'/templates';
-    $destinationDir = $templatesPath.(!empty($sourceDir) ? '/'.$sourceDir : '');
+    $destinationDir = !empty($sourceDir) ? $templatesPath.'/'.$sourceDir : $templatesPath;
     if (!is_dir($destinationDir)) {
         mkdir($destinationDir, 0755, true);
     }
@@ -103,7 +103,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/templates_assets_c
         chmod($destinationPath, 0755);
         $data['type'] = 'Additional';
         $data['gibbonPersonIDLastEdit'] = $session->get('gibbonPersonID') ?? '';
-        $data['templateFile'] = (!empty($sourceDir) ? $sourceDir.'/' : '').$templateFileDestination;
+        $data['templateFile'] = FileValidator::trimPath($sourceDir, $templateFileDestination);
         $duplicated = $prototypeGateway->insert($data);
     } else {
         $duplicated = false;

@@ -67,11 +67,10 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
     }
 
     $file = $validator->sanitizeFilename($file);
-    $allowedPath = $archive['path'] . '/temp/' . $file;
 
     $absolutePath = $session->get('absolutePath');
     $fileUploader = new FileUploader($pdo, $session);
-    $allowedRealPath = FileValidator::resolveStoredPath($absolutePath, trim($allowedPath, '/'));
+    $allowedRealPath = FileValidator::resolveStoredPath($absolutePath, FileValidator::trimPath($archive['path'], 'temp/'.$file));
     if (empty($file) || $allowedRealPath === null) {
         $URL .= '&return=error1';
         header("Location: {$URL}");
@@ -82,9 +81,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
     $reportIdentifier = $validator->sanitizeAlphaNumeric($reportIdentifier, true);
     $reportFolder = $gibbonSchoolYearID.'-'.$reportIdentifier;
 
-    $destinationFolder = $archive['path'].'/'.$gibbonSchoolYearID.'-'.$reportIdentifier;
-    if (!is_dir($absolutePath.$destinationFolder)) {
-        mkdir($absolutePath.$destinationFolder, 0755, true);
+    $destinationFolder = FileValidator::trimPath($archive['path'], $gibbonSchoolYearID.'-'.$reportIdentifier);
+    if (!is_dir($absolutePath.'/'.$destinationFolder)) {
+        mkdir($absolutePath.'/'.$destinationFolder, 0755, true);
     }
 
     $reports = $fileUploader->uploadFromZIP($allowedRealPath, $destinationFolder, ['pdf']);
@@ -119,7 +118,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
 
         // Optionally overwrite exiting files or skip them
         if (!empty($existingReport) && $overwrite == 'Y') {
-            $existingRealPath = FileValidator::resolveStoredPath($absolutePath, trim($archive['path'], '/').'/'.ltrim($existingReport['filePath'] ?? '', '/'));
+            $existingRealPath = FileValidator::resolveStoredPath($absolutePath, FileValidator::trimPath($archive['path'], $existingReport['filePath'] ?? ''));
             if ($existingRealPath !== null) {
                 unlink($existingRealPath);
             }

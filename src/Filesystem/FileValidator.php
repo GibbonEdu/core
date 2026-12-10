@@ -32,16 +32,34 @@ use Gibbon\FileUploader;
 class FileValidator
 {
     /**
+     * Trim and join path segments without leading or trailing slashes.
+     */
+    public static function trimPath(string $path, string $filePath = ''): string
+    {
+        $path = trim(str_replace('\\', '/', $path), ' /');
+        $filePath = trim(str_replace('\\', '/', $filePath), ' /');
+
+        if ($path === '') {
+            return $filePath;
+        }
+        if ($filePath === '') {
+            return $path;
+        }
+
+        return $path.'/'.$filePath;
+    }
+
+    /**
      * Resolve a stored upload path to a real file inside the uploads directory.
      */
     public static function resolveStoredPath(string $root, string $filePath): ?string
     {
-        $filePath = str_replace('\\', '/', trim($filePath));
+        $filePath = self::trimPath($filePath);
         if ($filePath === '' || str_contains($filePath, "\0") || str_contains($filePath, ':')) {
             return null;
         }
 
-        $segments = explode('/', ltrim($filePath, '/'));
+        $segments = explode('/', $filePath);
         foreach ($segments as $segment) {
             if ($segment === '' || $segment === '.' || $segment === '..' || str_starts_with($segment, '.')) {
                 return null;
@@ -58,7 +76,7 @@ class FileValidator
         }
 
         $root = rtrim(str_replace('\\', '/', $root), '/');
-        $realPath = self::realPathInside($root.'/'.implode('/', $segments), $root.'/uploads');
+        $realPath = self::realPathInside($root.'/'.$filePath, $root.'/uploads');
 
         return !empty($realPath) && is_file($realPath) ? $realPath : null;
     }

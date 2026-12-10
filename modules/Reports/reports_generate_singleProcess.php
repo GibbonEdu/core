@@ -85,7 +85,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/reports_generate_b
             // Archive
             if ($student = $studentGateway->getByID($identifier)) {
                 $path = $archiveFile->getSingleFilePath($gibbonReportID, $student['gibbonYearGroupID'], $identifier);
-                $renderer->render($template, $reports, $session->get('absolutePath').$archive['path'].'/'.$path);
+                $renderer->render($template, $reports, $session->get('absolutePath').'/'.FileValidator::trimPath($archive['path'], $path));
 
                 $reportArchiveEntryGateway->insertAndUpdate([
                     'reportIdentifier'      => $report['name'],
@@ -122,8 +122,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/reports_generate_b
                 if (!empty($entry)) {
                     // Remove the file itself
                     if (!empty($archive)) {
-                        $relativePath = trim($archive['path'], '/').'/'.ltrim($entry['filePath'] ?? '', '/');
-                        $path = FileValidator::resolveStoredPath($session->get('absolutePath'), $relativePath);
+                        $path = FileValidator::resolveStoredPath($session->get('absolutePath'), FileValidator::trimPath($archive['path'], $entry['filePath'] ?? ''));
                         if (!empty($path)) {
                             unlink($path);
                         }

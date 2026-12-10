@@ -53,14 +53,13 @@ class FileHandler implements FileHandlerInterface
      */
     public function recordFileUpload(array $metaData, string $foreignTable, int|string $foreignTableID, string $foreignColumn)
     {
-        $relativePath = (string) ($metaData['filePath'] ?? '');
+        $relativePath = FileValidator::trimPath((string) ($metaData['filePath'] ?? ''));
         $realPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
         if ($realPath === null) {
             return false;
         }
 
-        $metaData['filePath'] = str_replace('\\', '/', trim($relativePath));
-        $metaData['absolutePath'] = $realPath;
+        $metaData['filePath'] = $relativePath;
 
         // Begin database transaction
         $this->db->beginTransaction();
@@ -123,7 +122,7 @@ class FileHandler implements FileHandlerInterface
 
     protected function insertAndUpdateFile(array $metaData, $gibbonFileID = null)
     {
-        $relativePath = str_replace('\\', '/', trim((string) ($metaData['filePath'] ?? '')));
+        $relativePath = FileValidator::trimPath((string) ($metaData['filePath'] ?? ''));
         $realPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
         if ($realPath === null) {
             return false;

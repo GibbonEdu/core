@@ -51,9 +51,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/templates_assets_c
     }
 
     $absolutePath = rtrim(str_replace('\\', '/', $session->get('absolutePath')), '/');
-    $customAssetPath = rtrim(str_replace('\\', '/', $container->get(SettingGateway::class)->getSettingByScope('Reports', 'customAssetPath')), '/');
-    $templatesDir = $absolutePath.$customAssetPath.'/templates';
-    $templateFile = str_replace('\\', '/', $values['templateFile'] ?? '');
+    $customAssetPath = $container->get(SettingGateway::class)->getSettingByScope('Reports', 'customAssetPath');
+    $templatesDir = $absolutePath.'/'.FileValidator::trimPath($customAssetPath ?? '', 'templates');
+    $templateFile = FileValidator::trimPath($values['templateFile'] ?? '');
     $realPath = FileValidator::realPathInside($templatesDir.'/'.$templateFile, $templatesDir);
 
     if (!empty($realPath) && is_file($realPath)) {

@@ -84,8 +84,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/reports_generate_b
             if (!empty($entry)) {
                 // Remove the file itself
                 if (!empty($archive)) {
-                    $relativePath = trim($archive['path'], '/').'/'.ltrim($entry['filePath'] ?? '', '/');
-                    $path = FileValidator::resolveStoredPath($session->get('absolutePath'), $relativePath);
+                    $path = FileValidator::resolveStoredPath($session->get('absolutePath'), FileValidator::trimPath($archive['path'], $entry['filePath'] ?? ''));
                     if (!empty($path)) {
                         unlink($path);
                     }
