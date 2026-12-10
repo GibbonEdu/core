@@ -173,7 +173,12 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
             $row->addLabel('paymentTest', __('Test Payment'))->description(__('You can use this tool to make a small payment in {currency} to test your gateway configuration.', ['currency' => $session->get('currency')]));
             $col = $row->addColumn();
             $col->addCurrency('paymentTest')->setValue(10)->groupAlign('left');
-            $col->addButton(__('Send'), 'testPayment()')->groupAlign('right')->setIcon('solid', 'arrow-right-circle');
+            $col->addButton(__('Send'))
+                ->setType('submit')
+                ->setAttribute('formaction', $session->get('absoluteURL').'/modules/'.$session->get('module').'/thirdPartySettings_paymentProcess.php')
+                ->setAttribute('formnovalidate', true)
+                ->groupAlign('right')
+                ->setIcon('solid', 'arrow-right-circle');
     }
 
     // SMS
@@ -242,7 +247,12 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
             $row->addLabel('smsTest', __('Test SMS'))->description(__('You can use this tool to send an sms to test your SMS Gateway configuration.'));
             $col = $row->addColumn();
             $col->addPhoneNumber('smsTest')->setValue($session->get('sms'))->groupAlign('left');
-            $col->addButton(__('Send'), 'testSMS()')->groupAlign('right')->setIcon('solid', 'arrow-right-circle');
+            $col->addButton(__('Send'))
+                ->setType('submit')
+                ->setAttribute('formaction', $session->get('absoluteURL').'/modules/'.$session->get('module').'/thirdPartySettings_smsProcess.php')
+                ->setAttribute('formnovalidate', true)
+                ->groupAlign('right')
+                ->setIcon('solid', 'arrow-right-circle');
     }
 
     // SMTP MAIL
@@ -292,7 +302,12 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
         $row->addLabel('emailTest', __('Test Email'))->description(__('You can use this tool to send an email to test your SMTP configuration.'));
         $col = $row->addColumn();
         $col->addEmail('emailTest')->setValue($session->get('email'))->groupAlign('left');
-        $col->addButton(__('Send'), 'testEmail()')->groupAlign('right')->setIcon('solid', 'arrow-right-circle');
+        $col->addButton(__('Send'))
+            ->setType('submit')
+            ->setAttribute('formaction', $session->get('absoluteURL').'/modules/'.$session->get('module').'/thirdPartySettings_emailProcess.php')
+            ->setAttribute('formnovalidate', true)
+            ->groupAlign('right')
+            ->setIcon('solid', 'arrow-right-circle');
     
 
     $row = $form->addRow();
@@ -301,22 +316,3 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
 
     echo $form->getOutput();
 }
-
-?>
-
-<script>
-    function testPayment() {
-        var amount = $('#paymentTest').val();
-        location.href = "<?php echo $session->get('absoluteURL'); ?>/modules/System Admin/thirdPartySettings_paymentProcess.php?amount="+amount;
-    }
-
-    function testEmail() {
-        var email = encodeURIComponent($('#emailTest').val());
-        location.href = "<?php echo $session->get('absoluteURL'); ?>/modules/System Admin/thirdPartySettings_emailProcess.php?email="+email;
-    }
-
-    function testSMS() {
-        var phoneNumber = $('#smsTestCountryCode').val() + $('#smsTest').val();
-        location.href = "<?php echo $session->get('absoluteURL'); ?>/modules/System Admin/thirdPartySettings_smsProcess.php?phoneNumber="+phoneNumber;
-    }
-</script>

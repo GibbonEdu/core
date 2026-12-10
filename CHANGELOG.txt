@@ -28,6 +28,7 @@ v31.0.00
         Improved text editor with drag-drop image uploads and more formatting options
         Added support for 12-hour and 24-hour time formats
         Added comprehensive file upload tracking feature to monitor and manage all file uploads across the system
+        Added a fallback translation method for systems that don't support GetText
 
     Security
 
@@ -50,16 +51,19 @@ v31.0.00
         Admissions: added a progress bar for admissions milestones to Manage Applications
         Admissions: added a warning to Accept Application when milestones have not been completed
         Admissions: improved the logic to automatically assign a house based on siblings or parents
+        Admissions: fixed incomplete application forms so the fee cannot be paid until the form is submitted
         Attendance: student attendance history now ordered by timetable period
         Attendance: fixed the Consecutive Absences check to only count the final status for each day
         Attendance: added a foreign table field to attendance logs for recording target of future absences
         Attendance: added Class as a target option for Set Future Absence
         Attendance: improved the display of attendance counts when attendance is not yet taken
         Behaviour: added settings to control which behaviour types are enabled
+        Behaviour: added Follow Up to expandable comment in Staff Dashboard Behaviour table
         Calendar: switched default sorting of Manage Events to newest first
         Calendar: remove future absence when deleting participant or editing the date
         Data Updater: added a new notification event to notify if any flagged personal field has been updated
         Formal Assessment: added the feature for teachers to view unpublished internal assessments
+        Form Groups: added View Form Groups_my permission for tutors, educational assistants, and enrolled students
         Library: updated automatic shelf lists so that lists are queried dynamically in Browse Library
         Library: added the option to edit the category and sub-category for an automatic shelf
         Library: added a new Library API Key in Library settings to call the Google Books API
@@ -93,31 +97,100 @@ v31.0.00
         User Admin: added an option to flag changes for personal fields
 
     Bug Fixes
-        Behaviour: fixed the issue of student not getting included in a multiple behaviour record
-        School Admin: fixed the issue of Form Group Location not being displayed in edit page
+        System: fixed uploaded user photos not being resized in User Admin
         System: fixed handling of array values in localeFriendlySort method in DatabaseFormFactory
         System: renamed ca_CA locale to ca_ES and updated locale files
+        System: fixed translations failing where setlocale() cannot activate the system locale by falling back to reading .mo catalogs in PHP
         System: fixed the Docker development environment and test scripts failing on Windows hosts
-        System: added missing form CSRF protection in *_ajax_alarm*Process.php files
         System: fixed handling of log filters and stored log details
+        System: fixed process scripts so the data comes from the submitted form as $_POST
+        Admissions: fixed acceptance welcome emails so each email is sent only to its own recipient
+        Admissions: fixed the family list so an application without parents shows the applicant only
+        Behaviour: fixed the issue of student not getting included in a multiple behaviour record
         Calendar: fixed missing photos and student names on mobile view of participant list
+        Form Groups: fixed access checks and current-year scoping on form group details
+        Data Updater: fixed pending update requests so they stay with the person who submitted them
+        Markbook: fixed class access checks on column, grade, target, and weighting saves by adding a new access check class
         Messenger: fixed the issue of incorrect name being displayed for mailing list users in Report Data
         Messenger: fixed the issue of non-parameterized input in Messenger Gateway
         Messenger: fixed overflowing images and iframes on Message Wall
+        Finance: fixed an always-true receipt condition when printing invoices, so an unknown print type shows an error
         Planner: fixed "present in room" attendance counts in Lesson Plan to exclude Present - Offsite
         Planner: fixed viewableStudents and viewableParents options in Lesson Planner
         Reports: fixed non-reportable classes being counted when checking report progress
         Reports: fixed reporting cycle milestones saving as Array by enforcing JSON/null storage
+        Reports: fixed PHP warnings in the student report archive when no valid student is selected
         Staff: fixed staff coverage showing on timetable when not accepted yet or declined
         Staff: fixed the issue of including staff email while submitting a job application form
         Staff: fixed the bug of applicationFormRefereeLink condition always true when URLs are empty
+        System: fixed an empty Behaviour tab and PHP warning on the Staff Dashboard when Behaviour is not accessible
         School Admin: fixed inactive grade scales not selectable in Manage External Assessment
+        School Admin: fixed the issue of Form Group Location not being displayed in edit page
         Student Alerts: fixed student not pre-selected when clicking Add button on Student Alerts by Class
         System Admin: fixed incorrect required status of Emergency Contact fields in Form Builder
         Timetable: fixed incorrect Staff Cover information for activity cover on the timetable
+        Timetable: fixed calendar export so it uses the current user
         Timetable Admin: fixed error preventing the copy of courses to next year
+        Timetable Admin: fixed Sync Course Enrolment creating duplicate class enrolments for students repeating a year group
+        Admissions: fixed Home Address (Country) not being translated when displaying application form data
 
-    Deprecations
+v30.0.05
+--------
+
+    Security
+        System: added an incremental timeout to failed login attempts
+        System: improved Twig sandboxing of HTML values for user supplied templates
+        System: improved handling of form POST requests and AJAX scripts
+        User Admin: improved cryptograhic handling of password reset keys and salt
+        
+    Bug Fixes
+        Behaviour: improved access checks when deleting behaviour records
+        Admissions: improved checks for family selection on admissions accounts
+        System: fixed process scripts so they cannot be opened as a page, and bulk and single-field requests use the same form check
+
+v30.0.04
+--------
+
+    Headlines
+        Added an automated updater to install new versions of Gibbon
+
+    Changes With Important Notices
+        System: raised the minimum PHP version requirement to 8.2
+
+    Security
+        System: improved Twig sandboxing for user supplied templates
+        Reports: limited Twig filters and functions based in sandbox security policy
+
+    Bug Fixes
+        Admissions: fixed family fields when an account has a family but no person
+        User Admin: fixed password reset so a request runs from the reset form and repeat requests get the same result
+
+v30.0.03
+--------
+
+    Changes With Important Notices
+        Please note, this version still supports PHP 8.0, but future versions 
+        from v30.0.04 onward will require PHP 8.2+
+
+    Security
+        System: improved POST referrer check to handle empty HTTP_REFERER
+        System: removed outdated Softaculous update endpoint
+        Crowd Assessment: improved sanitisation of planner variables
+        Formal Assessment: improved cross-checking of class IDs
+
+    Bug Fixes
+        System: fixed internal links opening in a new tab rather than same tab
+        Activities: fixed registration page logic when unregistering
+        Admissions: fixed POST variables in application accept and reject process pages
+        Calendar: fixed existing future attendance not visible in participants list
+        Calendar: fixed permission check for Manage Events_all
+        Finance: fixed the issue of online invoice payment receipt showing blank status when the payer is logged into Gibbon
+        Finance: fixed the issue of Online payment receipt for a Company invoice being sent to the family
+        Finance: fixed invoice reminder printing so the reminder count stays unchanged
+        Finance: fixed expense approval so only a budget approval or school approval clears the budget step
+        Markbook: fixed permission check for teacher markbook edit access
+        System Admin: fixed PHP error on Import History page
+
 
 v30.0.02
 --------
@@ -127,14 +200,21 @@ v30.0.02
         System: added url source validation to internal HTTP_REFERER redirects
         System: applied a sanitizeName method for input sanitization
         System: added additional file extensions to htaccess deny list
+        System: improved CSRF checks for alarm scripts
         Activities: added role-level authorisation checks to registration by student and parent
         Calendar: improved direct object reference checks for notification scripts
+        Data Updater: improved direct object reference checks for data updates
         Markbook: improved direct object reference checks for markbook scripts
         Messenger: resolved non-paramaterised input in MessengerGateway
         Planner: improved direct object reference checks for homework scripts
         Rubrics: improved direct object reference checks for AJAX scripts
         Rubrics: applied byte-level and file size checks to visualisation AJAX script
         Timetable: improved direct object reference checks for timetable AJAX script
+
+    Bug Fixes
+        Admissions: fixed acceptance welcome emails so each email is sent only to its own recipient
+        Timetable: fixed calendar ical export so it is limited to only the current user
+
 
 v30.0.01
 --------

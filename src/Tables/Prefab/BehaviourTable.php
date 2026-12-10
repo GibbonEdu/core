@@ -27,6 +27,7 @@ use Gibbon\Tables\DataTable;
 use Gibbon\Domain\System\SettingGateway;
 use Gibbon\Contracts\Database\Connection;
 use Gibbon\Domain\Behaviour\BehaviourGateway;
+use Gibbon\Domain\Behaviour\BehaviourFollowUpGateway;
 
 /**
  * BehaviourTable
@@ -39,15 +40,17 @@ class BehaviourTable
     protected $db;
     protected $settingGateway;
     protected $behaviourGateway;
+    protected $behaviourFollowUpGateway;
 
     protected $enableDescriptors;
     protected $enableLevels;
     protected $policyLink;
 
-    public function __construct(Connection $db, SettingGateway $settingGateway, BehaviourGateway $behaviourGateway)
+    public function __construct(Connection $db, SettingGateway $settingGateway, BehaviourGateway $behaviourGateway, BehaviourFollowUpGateway $behaviourFollowUpGateway)
     {
         $this->db = $db;
         $this->behaviourGateway = $behaviourGateway;
+        $this->behaviourFollowUpGateway = $behaviourFollowUpGateway;
 
         $this->enableDescriptors = $settingGateway->getSettingByScope('Behaviour', 'enableDescriptors');
         $this->enableLevels = $settingGateway->getSettingByScope('Behaviour', 'enableLevels');
@@ -62,6 +65,11 @@ class BehaviourTable
             ->fromPOST('formGroupBehaviour');
 
         $behaviour = $this->behaviourGateway->queryBehaviourByFormGroup($criteria, $gibbonSchoolYearID, $gibbonFormGroupID);
+
+        // Join follow-up based on behaviour ID
+        $behaviourIDs = $behaviour->getColumn('gibbonBehaviourID');
+        $followUpData = $this->behaviourFollowUpGateway->selectFollowUpsByBehaviorID($behaviourIDs)->fetchGrouped();
+        $behaviour->joinColumn('gibbonBehaviourID', 'followUps', $followUpData);
 
         $table = DataTable::create('formGroupBehaviour')->withData($behaviour);
 

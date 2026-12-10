@@ -24,6 +24,7 @@ namespace Gibbon\UI\Components;
 use Gibbon\Http\Url;
 use Gibbon\View\View;
 use Gibbon\Forms\Form;
+use Gibbon\Forms\Layout\WebLink;
 use Gibbon\Services\Format;
 use Gibbon\Forms\DatabaseFormFactory;
 use Gibbon\Forms\OutputableInterface;
@@ -85,7 +86,7 @@ class Sidebar implements OutputableInterface, ContainerAwareInterface
         ob_start();
 
         $loginReturn = $_GET['loginReturn'] ?? '';
-
+        $loginWaitSeconds = max(0, $this->session->get('loginWaitUntil', 0) - time());
 
         if (!empty($loginReturn)) {
             $loginReturnMessage = '';
@@ -112,6 +113,12 @@ class Sidebar implements OutputableInterface, ContainerAwareInterface
                 case 'fail10': $loginReturnMessage = __('Cannot login during maintenance mode.');
                     break;
                 case 'fail11': $loginReturnMessage = __('Your MFA code is invalid or missing.');
+                    break;
+                case 'fail12':
+                    if ($loginWaitSeconds > 0) {
+                        $minutes = (int) ceil($loginWaitSeconds / 60);
+                        $loginReturnMessage = __('Too many failed logins: please wait {time} before trying again.', ['time' => __n('{count} minute', '{count} minutes', $minutes)]);
+                    }
                     break;
             }
             if ( $loginReturnMessage != ''){
@@ -324,7 +331,10 @@ class Sidebar implements OutputableInterface, ContainerAwareInterface
 
                 $row = $form->addRow()->setClass('flex justify-end items-center');
                     $row->onlyIf($enablePublicRegistration == 'Y')->addButton('Register')->addClass('flex-1 mt-1')->onClick('window.location="'.Url::fromRoute('publicRegistration').'"');
-                    $row->addSubmit(__('Login'))->addClass('flex-1 mt-1 text-right');
+                    $loginButton = $row->addSubmit(__('Login'))->addClass('flex-1 mt-1 text-right');
+                    if ($loginWaitSeconds > 0) {
+                        $loginButton->setAttribute('x-init', 'submitDisabled = true; $el.classList.add("opacity-50"); setTimeout(() => { submitDisabled = false; $el.classList.remove("opacity-50") }, '.($loginWaitSeconds * 1000).')');
+                    }
 
                 echo $form->getOutput();
                 echo '</div>';
@@ -343,6 +353,7 @@ class Sidebar implements OutputableInterface, ContainerAwareInterface
 
             if ($cacheLoad || !$session->exists('index_customSidebar.php')) {
                 if (is_file('./index_customSidebar.php')) {
+                    // @phpstan-ignore include.fileNotFound 
                     $session->set('index_customSidebar.php', include './index_customSidebar.php');
                 } else {
                     $session->set('index_customSidebar.php', null);
@@ -632,7 +643,7 @@ class Sidebar implements OutputableInterface, ContainerAwareInterface
                 echo __('You have multiple roles within the system. Use the list below to switch role:');
                 echo '</p>';
 
-                $form = Form::createBlank('roleSwitcher', $this->session->get('absoluteURL').'/roleSwitcherProcess.php', 'get');
+                $form = Form::createBlank('roleSwitcher', $this->session->get('absoluteURL').'/roleSwitcherProcess.php');
                 $form->setAutocomplete(false);
                 $form->setClass('max-w-full');
                 $form->addHiddenValue('address', $this->session->get('address'));
@@ -760,7 +771,11 @@ class Sidebar implements OutputableInterface, ContainerAwareInterface
                 $output .= '<p>';
                 $output .= Format::userPhoto($this->session->get('image_240'), 240);
                 $output .= "<div style='margin-left: 220px; margin-top: -50px'>";
-                $output .= "<a href='".Url::fromHandlerRoute('index_parentPhotoDeleteProcess.php')->withQueryParam('gibbonPersonID', $this->session->get('gibbonPersonID'))."' onclick='return confirm(\"Are you sure you want to delete this record? Unsaved changes will be lost.\")'><img style='margin-bottom: -8px' id='image_240_delete' title='".__('Delete')."' src='./themes/".$this->session->get('gibbonThemeName')."/img/garbage.png'/></a><br/><br/>";
+                $output .= (new WebLink("<img style='margin-bottom: -8px' id='image_240_delete' title='".__('Delete')."' src='./themes/".$this->session->get('gibbonThemeName')."/img/garbage.png'/>"))
+                    ->setURL((string) Url::fromHandlerRoute('index_parentPhotoDeleteProcess.php'))
+                    ->addParam('gibbonPersonID', $this->session->get('gibbonPersonID'))
+                    ->addConfirmation(__('Are you sure you want to delete this record? Unsaved changes will be lost.'))
+                    ->getElement().'<br/><br/>';
                 $output .= '</div>';
                 $output .= '</p>';
             }

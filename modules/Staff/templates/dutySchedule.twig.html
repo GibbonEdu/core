@@ -91,9 +91,8 @@ $('#dutyOuter .dutySection').droppable({
                 gibbonStaffDutyID: $(this).data('duty'),
                 gibbonDaysOfWeekID: $(this).data('weekday'),
                 csrftoken: "{{ csrftoken }}",
-                nonce: "{{ nonce }}",
             },
-            type: 'GET',
+            type: 'POST',
             complete: function (data) {
             },
             
