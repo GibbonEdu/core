@@ -495,4 +495,12 @@ INSERT IGNORE INTO `gibbonPermission` (`gibbonRoleID`, `gibbonActionID`) VALUES 
 ALTER TABLE `gibbonPersonReset` MODIFY `key` varchar(64) NOT NULL;end
 UPDATE `gibbonPersonReset` SET `key`=SHA2(`key`, 256) WHERE CHAR_LENGTH(`key`) < 64;end
 UPDATE `gibbonEmailTemplate` SET `templateSubject`=REPLACE(REPLACE(`templateSubject`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html'), `templateBody`=REPLACE(REPLACE(`templateBody`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html') WHERE `templateSubject` LIKE '%raw%' OR `templateBody` LIKE '%raw%';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Eswatini' WHERE `printable_name` = 'Swaziland';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Türkiye' WHERE `printable_name` = 'Turkey';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Czechia' WHERE `printable_name` = 'Czech Republic';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Cabo Verde' WHERE `printable_name` = 'Cape Verde';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Serbia' WHERE `printable_name` = 'Serbia, Republic of';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Réunion' WHERE `printable_name` = 'Reunion';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Heard Island and McDonald Islands' WHERE `printable_name` = 'Heard Island and Mcdonald Islands';end
+UPDATE `gibbonCountry` SET `printable_name` = 'Virgin Islands, U.S.' WHERE `printable_name` = 'Virgin Islands, U.s.';end
 ";
