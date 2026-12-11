@@ -28,6 +28,7 @@ v31.0.00
         Improved text editor with drag-drop image uploads and more formatting options
         Added support for 12-hour and 24-hour time formats
         Added comprehensive file upload tracking feature to monitor and manage all file uploads across the system
+        Added a fallback translation method for systems that don't support GetText
 
     Security
 
@@ -99,9 +100,9 @@ v31.0.00
         System: fixed uploaded user photos not being resized in User Admin
         System: fixed handling of array values in localeFriendlySort method in DatabaseFormFactory
         System: renamed ca_CA locale to ca_ES and updated locale files
+        System: fixed translations failing where setlocale() cannot activate the system locale by falling back to reading .mo catalogs in PHP
         System: updated outdated country names, such as Swaziland to Eswatini, and the values already saved with them
         System: fixed the Docker development environment and test scripts failing on Windows hosts
-        System: refactored the forms and code in *_ajax_alarm*Process.php files
         System: fixed handling of log filters and stored log details
         System: fixed process scripts so the data comes from the submitted form as $_POST
         Admissions: fixed acceptance welcome emails so each email is sent only to its own recipient
@@ -139,8 +140,14 @@ v30.0.05
 
     Security
         System: added an incremental timeout to failed login attempts
-    
+        System: improved Twig sandboxing of HTML values for user supplied templates
+        System: improved handling of form POST requests and AJAX scripts
+        User Admin: improved cryptograhic handling of password reset keys and salt
+        
     Bug Fixes
+        Behaviour: improved access checks when deleting behaviour records
+        Admissions: improved checks for family selection on admissions accounts
+        System: fixed process scripts so they cannot be opened as a page, and bulk and single-field requests use the same form check
 
 v30.0.04
 --------
@@ -157,6 +164,7 @@ v30.0.04
 
     Bug Fixes
         Admissions: fixed family fields when an account has a family but no person
+        User Admin: fixed password reset so a request runs from the reset form and repeat requests get the same result
 
 v30.0.03
 --------

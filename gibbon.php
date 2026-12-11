@@ -23,6 +23,7 @@ use Gibbon\Http\Url;
 use Gibbon\Data\Validator;
 use Gibbon\Session\TokenHandler;
 use Gibbon\Services\ModuleLoader;
+use Gibbon\Forms\Layout\WebLink;
 
 // Handle fatal errors more gracefully
 register_shutdown_function(function () {
@@ -148,11 +149,18 @@ if (!empty($session->get('module'))) {
 $validator = $container->get(Validator::class);
 $_GET = $validator->sanitizeUrlParams($_GET);
 $tokenHandler = $container->get(TokenHandler::class);
+WebLink::setTokenHandler($tokenHandler);
 
-// Check for CSRF token and nonce when posting any form
-if (!empty($_POST) && count($_POST) > 1 && stripos($_SERVER['PHP_SELF'], 'Process.php') !== false) {
+// A process script is a form post. A payment gateway return is not.
+$scriptName = basename($_SERVER['PHP_SELF'] ?? '');
+$isProcessScript = (bool) preg_match('/process(bulk)?(exportcontents)?\.php$/i', $scriptName);
+$isBulkExport = (bool) preg_match('/processbulk\.php$/i', $scriptName) && (($_POST['action'] ?? '') === 'export');
+$isAjaxProcess = stripos($scriptName, 'ajax') !== false;
+$isPaymentScript = isset($_REQUEST['paymentState']);
 
-    $referrer = (new Url($_SERVER['HTTP_REFERER']));
+if ($isProcessScript && !$isPaymentScript) {
+    
+    $referrer = (new Url($_SERVER['HTTP_REFERER'] ?? ''));
     $origin = Url::fromHandlerRoute('index.php')->withAbsoluteUrl();
 
     // Ensure the referrer originates within the system, otherwise default to the base index page
@@ -160,17 +168,21 @@ if (!empty($_POST) && count($_POST) > 1 && stripos($_SERVER['PHP_SELF'], 'Proces
         ? $referrer
         : $origin;
 
-    // Validate CSRF token
+    // Ensure a POST is being made to a process page
+    if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        header("Location: {$URL->withReturn('error0')}");
+        exit;
+    }
+
+    // Ensure a valid CSRF token is present
     if (!$tokenHandler->validateCsrfToken()) {
         header("Location: {$URL->withReturn('error9')}");
         exit;
     }
 
-    // Validate nonce
-    if (!$tokenHandler->validateNonce()) {
+    // A repeated ajax call keeps the same token. A bulk export does not reload the form.
+    if (!$isAjaxProcess && !$isBulkExport && !$tokenHandler->validateNonce()) {
         header("Location: {$URL->withReturn('error10')}");
         exit;
     }
 }
-
-

@@ -166,6 +166,31 @@ class LogGateway extends QueryableGateway
         return $this->db()->delete($sql, $data);
     }
 
+    /**
+     * Counts the logs with any of the given titles from an IP address within the last number of minutes.
+     * Time is compared in SQL so it uses the same clock as the stored timestamp, and logs from
+     * all school years are included. The IP is shortened to the column length to match how it is stored.
+     *
+     * @param string $ip
+     * @param string[] $titles
+     * @param int $minutes
+     * @return int
+     */
+    public function countRecentByIPAndTitle(string $ip, array $titles, int $minutes): int
+    {
+        if ($ip === '' || empty($titles)) {
+            return 0;
+        }
+
+        $data = ['ip' => substr($ip, 0, 15), 'titleList' => implode(',', $titles), 'minutes' => $minutes];
+        $sql = "SELECT COUNT(*) FROM gibbonLog
+                WHERE ip=:ip
+                AND FIND_IN_SET(title, :titleList)
+                AND timestamp >= DATE_SUB(NOW(), INTERVAL :minutes MINUTE)";
+
+        return (int) $this->db()->selectOne($sql, $data);
+    }
+
     public function addLog($gibbonSchoolYearID, $module, $gibbonPersonID, $title, $array = null, $ip = null)
     {
         $serialisedArray = is_array($array) ? serialize($array) : null;
