@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MultiSelect sorting regression</title>
+<script src="../lib/jquery/jquery.js"></script>
+<script src="../lib/htmx/htmx.min.js"></script>
+<script src="../resources/assets/js/core.js"></script>
+<form>
+    <div id="studentsContainer" data-sortable='{"Group":{"a":"2","b":"1"}}'>
+        <select multiple id="studentsSource">
+            <option value="a" selected>Ana</option>
+            <option value="b">Ben</option>
+        </select>
+        <select id="studentsSort">
+            <option value="">Name</option>
+            <option value="Group">Group</option>
+        </select>
+        <input id="studentsSearch">
+        <button type="button" id="studentsAdd">Add</button>
+        <select multiple id="students"></select>
+    </div>
+</form>
+<output>Pending</output>
+<script>
+    $('#studentsContainer').gibbonMultiSelect('students');
+    $('#studentsSearch').val('ana').trigger('input');
+    $('#studentsSort').val('Group').change();
+
+    const failures = [];
+    const source = $('#studentsSource');
+    if (source.find('option:first').val() !== 'b') failures.push('group order');
+    if (source.find('option').filter(function () {
+        return $(this).css('display') !== 'none';
+    }).text() !== 'Ana') failures.push('search results');
+    $('#studentsAdd').click();
+    if ($('#students option').val() !== 'a') failures.push('transferred selection');
+    $('output').text(failures.join(', ') || 'PASS');
+</script>
