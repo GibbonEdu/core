@@ -133,14 +133,14 @@ if ($proceed == false) {
             ->addPasswordPolicy($container->get(PasswordPolicy::class))
             ->addGeneratePasswordButton($form)
             ->required()
-            ->maxLength(30);
+            ->maxLength(255);
 
     $row = $form->addRow();
         $row->addLabel('passwordConfirm', __('Confirm Password'));
         $row->addPassword('passwordConfirm')
             ->addConfirmation('passwordNew')
             ->required()
-            ->maxLength(30);
+            ->maxLength(255);
 
     // CUSTOM FIELDS
     $container->get(CustomFieldHandler::class)->addCustomFieldsToForm($form, 'User', ['publicRegistration' => 1]);

@@ -82,14 +82,14 @@ if (isActionAccessible($guid, $connection2, '/modules/User Admin/user_manage_pas
                     ->addPasswordPolicy($container->get(PasswordPolicy::class))
                     ->addGeneratePasswordButton($form)
                     ->required()
-                    ->maxLength(30);
+                    ->maxLength(255);
 
             $row = $form->addRow();
                 $row->addLabel('passwordConfirm', __('Confirm Password'));
                 $row->addPassword('passwordConfirm')
                     ->addConfirmation('passwordNew')
                     ->required()
-                    ->maxLength(30);
+                    ->maxLength(255);
 
             $row = $form->addRow();
                 $row->addLabel('passwordForceReset', __('Force Reset Password?'))->description(__('User will be prompted on next login.'));

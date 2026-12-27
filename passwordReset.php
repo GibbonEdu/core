@@ -106,14 +106,14 @@ else {
                 ->addPasswordPolicy($passwordPolicy)
                 ->addGeneratePasswordButton($form)
                 ->required()
-                ->maxLength(30);
+                ->maxLength(255);
 
         $row = $form->addRow();
             $row->addLabel('passwordConfirm', __('Confirm New Password'));
             $row->addPassword('passwordConfirm')
                 ->addConfirmation('passwordNew')
                 ->required()
-                ->maxLength(30);
+                ->maxLength(255);
 
         $row = $form->addRow()->addSubmit();
 
