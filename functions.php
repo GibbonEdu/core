@@ -217,7 +217,7 @@ function getSalt()
     $s = '';
     $l = strlen($c);
     for ($x = 0; $x < 22; $x++) {
-        $ind =  mt_rand(0, $l - 1);
+        $ind = random_int(0, $l - 1);
         $s .= $c[$ind];
     }
     return $s;

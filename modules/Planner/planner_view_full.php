@@ -29,14 +29,15 @@ use Gibbon\Domain\System\HookGateway;
 use Gibbon\Domain\System\SettingGateway;
 use Gibbon\Domain\Timetable\CourseEnrolmentGateway;
 use Gibbon\Domain\Timetable\TimetableDayDateGateway;
+use Gibbon\Http\Url;
+use Gibbon\View\View;
+use Gibbon\Forms\Form;
+use Gibbon\Forms\Layout\WebLink;
 use Gibbon\FileUploader;
 use Gibbon\Forms\CustomFieldHandler;
-use Gibbon\Forms\Form;
-use Gibbon\Http\Url;
 use Gibbon\Services\Format;
 use Gibbon\Tables\DataTable;
 use Gibbon\UI\Components\Alert;
-use Gibbon\View\View;
 
 //Module includes
 require_once __DIR__ . '/moduleFunctions.php';
@@ -244,6 +245,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full.
 
                         echo '</div>';
 
+                        // Get TT information
+                        $ttPeriod = $container->get(TimetableDayDateGateway::class)->getTimetabledPeriodByClassAndTime($gibbonCourseClassID, $values['date'], $values['timeStart'], $values['timeEnd']);
 
                         $dataMarkbook = array('gibbonCourseClassID' => $values['gibbonCourseClassID'], 'gibbonPlannerEntryID' => $gibbonPlannerEntryID);
                         $sqlMarkbook = 'SELECT gibbonMarkbookColumnID FROM gibbonMarkbookColumn WHERE gibbonCourseClassID=:gibbonCourseClassID AND gibbonPlannerEntryID=:gibbonPlannerEntryID';
@@ -310,7 +313,11 @@ if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full.
                         $col->addColumn('class', __('Class'))->format(Format::using('courseClassName', ['course', 'class']));
                         $col->addColumn('date', __('Date'))->format(Format::using('date', 'date'));
                         $col->addColumn('time', __('Time'))->format(Format::using('timeRange', ['timeStart', 'timeEnd']));
-                        $col->addColumn('location', __('Location'))->format(function ($values) {return !empty($values['spaceName']) ? $values['spaceName'] : '';});
+                        
+                        $col->addColumn('location', __('Location'))->addClass('col-span-3')->format(
+                            function ($values) use ($ttPeriod) {
+                                return $values['spaceName'] ?? $ttPeriod['spaceName'] ?? '';
+                            });
 
                         $col->addColumn('summary', __('Summary'))->addClass('col-span-3');
 
@@ -441,9 +448,6 @@ if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full.
                         $dataBlocks = array('gibbonPlannerEntryID' => $gibbonPlannerEntryID);
                         $sqlBlocks = "SELECT * FROM gibbonUnitClassBlock WHERE gibbonPlannerEntryID=:gibbonPlannerEntryID ORDER BY sequenceNumber";
                         $blocks = $pdo->select($sqlBlocks, $dataBlocks)->fetchAll();
-
-                        // Get TT information
-                        $ttPeriod = $container->get(TimetableDayDateGateway::class)->getTimetabledPeriodByClassAndTime($gibbonCourseClassID, $values['date'], $values['timeStart'], $values['timeEnd']);
 
                         // LESSON CONTENTS
                         $form = Form::createBlank('smartBlockCompletion', $session->get('absoluteURL').'/modules/Planner/planner_view_full_smartProcess.php');
@@ -624,7 +628,17 @@ if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full.
 														<?php
 														if (date('Y-m-d H:i:s') < $values['homeworkDueDateTime']) {
 															echo '<td>';
-															echo "<a onclick='return confirm(\"".__('Are you sure you wish to delete this record?')."\")' href='".$session->get('absoluteURL')."/modules/Planner/planner_view_full_submit_studentDeleteProcess.php?gibbonPlannerEntryID=$gibbonPlannerEntryID&viewBy=$viewBy&subView=$subView&gibbonCourseClassID=$gibbonCourseClassID&date=$date&width=1000&height=550&search=$gibbonPersonID&gibbonPlannerEntryHomeworkID=".$rowVersion['gibbonPlannerEntryHomeworkID']."'><img title='".__('Delete')."' src='./themes/".$session->get('gibbonThemeName')."/img/garbage.png'/></a><br/>";
+															echo (new WebLink("<img title='".__('Delete')."' src='./themes/".$session->get('gibbonThemeName')."/img/garbage.png'/>"))
+																->setURL($session->get('absoluteURL').'/modules/Planner/planner_view_full_submit_studentDeleteProcess.php')
+																->addParam('gibbonPlannerEntryID', $gibbonPlannerEntryID)
+																->addParam('viewBy', $viewBy)
+																->addParam('subView', $subView)
+																->addParam('gibbonCourseClassID', $gibbonCourseClassID)
+																->addParam('date', $date)
+																->addParam('search', $gibbonPersonID)
+																->addParam('gibbonPlannerEntryHomeworkID', $rowVersion['gibbonPlannerEntryHomeworkID'])
+																->addConfirmation(__('Are you sure you wish to delete this record?'))
+																->getElement().'<br/>';
 															echo '</td>';
 														}
 													?>
@@ -922,7 +936,17 @@ if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full.
                                                                 if ($teacher) {
                                                                     echo '<td>';
 																echo "<a href='".$session->get('absoluteURL')."/index.php?q=/modules/Planner/planner_view_full_submit_edit.php&gibbonPlannerEntryID=$gibbonPlannerEntryID&viewBy=$viewBy&subView=$subView&gibbonCourseClassID=$gibbonCourseClassID&date=$date&width=1000&height=550&search=".$gibbonPersonID.'&gibbonPlannerEntryHomeworkID='.$rowVersion['gibbonPlannerEntryHomeworkID']."&submission=true'><img title='".__('Edit')."' src='./themes/".$session->get('gibbonThemeName')."/img/config.png'/></a> ";
-														echo "<a onclick='return confirm(\"".__('Are you sure you wish to delete this record?')."\")' href='".$session->get('absoluteURL')."/modules/Planner/planner_view_full_submit_deleteProcess.php?gibbonPlannerEntryID=$gibbonPlannerEntryID&viewBy=$viewBy&subView=$subView&gibbonCourseClassID=$gibbonCourseClassID&date=$date&width=1000&height=550&search=$gibbonPersonID&gibbonPlannerEntryHomeworkID=".$rowVersion['gibbonPlannerEntryHomeworkID']."'><img title='".__('Delete')."' src='./themes/".$session->get('gibbonThemeName')."/img/garbage.png'/></a>";
+														echo (new WebLink("<img title='".__('Delete')."' src='./themes/".$session->get('gibbonThemeName')."/img/garbage.png'/>"))
+															->setURL($session->get('absoluteURL').'/modules/Planner/planner_view_full_submit_deleteProcess.php')
+															->addParam('gibbonPlannerEntryID', $gibbonPlannerEntryID)
+															->addParam('viewBy', $viewBy)
+															->addParam('subView', $subView)
+															->addParam('gibbonCourseClassID', $gibbonCourseClassID)
+															->addParam('date', $date)
+															->addParam('search', $gibbonPersonID)
+															->addParam('gibbonPlannerEntryHomeworkID', $rowVersion['gibbonPlannerEntryHomeworkID'])
+															->addConfirmation(__('Are you sure you wish to delete this record?'))
+															->getElement();
 														echo '</td>';
                                                     }
 															

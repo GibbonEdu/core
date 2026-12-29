@@ -2,6 +2,7 @@
 namespace Gibbon\Forms\Layout;
 
 use Gibbon\Forms\OutputableInterface;
+use Gibbon\Session\TokenHandler;
 
 class WebLink extends Element
 {
@@ -20,6 +21,11 @@ class WebLink extends Element
     protected $params = array();
 
     /**
+     * @var TokenHandler|null
+     */
+    protected static $tokenHandler;
+
+    /**
      * Constructor of WebLink.
      *
      * @param string $content
@@ -28,6 +34,17 @@ class WebLink extends Element
     {
         $this->setURL('');
         parent::__construct($content);
+    }
+
+    /**
+     * Bind TokenHandler once per request. Should be called from gibbon.php.
+     *
+     * @param TokenHandler $tokenHandler
+     * @return void
+     */
+    public static function setTokenHandler(TokenHandler $tokenHandler): void
+    {
+        self::$tokenHandler = $tokenHandler;
     }
 
     /**
@@ -184,6 +201,26 @@ class WebLink extends Element
     }
 
     /**
+     * A process script is posted with the form token. The address stays on the link.
+     */
+    protected function usePostForProcessScript(): void
+    {
+        $href = (string) $this->getURL();
+        if (self::$tokenHandler === null || !preg_match('/process(bulk)?(exportcontents)?\.php$/i', basename(parse_url($href, PHP_URL_PATH) ?? ''))) {
+            return;
+        }
+
+        $this->setAttribute('hx-post', $href)
+            ->setAttribute('hx-vals', json_encode([
+                'csrftoken' => self::$tokenHandler->getCSRF(),
+                'nonce' => self::$tokenHandler->getNonce(),
+            ], JSON_HEX_APOS | JSON_HEX_QUOT))
+            ->setAttribute('hx-target', '#content-wrap')
+            ->setAttribute('hx-select', '#content-wrap')
+            ->setAttribute('hx-swap', 'outerHTML show:window:top swap:0s');
+    }
+
+    /**
      * Gets the HTML output for this form element.
      * @return  string
      */
@@ -193,6 +230,8 @@ class WebLink extends Element
             $separator = (stripos($this->getURL(), '?') === false)? '?' : '&';
             $this->setURL($this->getURL().$separator.http_build_query($this->params));
         }
+
+        $this->usePostForProcessScript();
 
         return '<a ' . $this->getAttributeString() . '>' . $this->content . $this->getEmbeddedElements() . '</a>';
     }

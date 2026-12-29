@@ -49,7 +49,7 @@ $gibbonAdmissionsApplicationID = $I->haveInDatabase('gibbonAdmissionsApplication
     'foreignTable' => 'gibbonAdmissionsAccount',
     'foreignTableID' => $gibbonAdmissionsAccountID,
     'identifier' => $identifier,
-    'status' => 'Incomplete',
+    'status' => 'Pending',
     'timestampCreated' => date('Y-m-d H:i:s'),
 ]);
 

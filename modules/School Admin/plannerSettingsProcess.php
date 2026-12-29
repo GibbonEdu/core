@@ -49,6 +49,7 @@ if (isActionAccessible($guid, $connection2, '/modules/School Admin/plannerSettin
             'sharingDefaultStudents',
             'homeworkNameSingular',
             'homeworkNamePlural',
+            'timetableShowAdHocLessons',
         ]
     ];
 

@@ -12,28 +12,36 @@ the Free Software Foundation, either version 3 of the License, or
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with this program.  If not, see <http://www.gnu.org/licenses/>.
+along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
-require_once __DIR__ . '/../../gibbon.php';
+use Gibbon\Contracts\Services\Session;
+use Gibbon\Database\Migrations\Migration;
 
-include './moduleFunctions.php';
+/**
+ * Remove Update Script - removes the outdated Softaculous update script from the system.
+ */
+class RemoveUpdateScript extends Migration
+{
+    protected $session;
 
-//Open Database connection
-if (!($connection = mysql_connect($databaseServer, $databaseUsername, $databasePassword))) {
-    showError();
+    public function __construct(Session $session)
+    {
+        $this->session = $session;
+    }
+
+    public function migrate()
+    {
+        $path = $this->session->get('absolutePath') . '/update.php';
+
+        if (file_exists($path)) {
+            return unlink($path);
+        }
+
+        return true;
+    }
 }
-
-//Select database
-if (!(mysql_select_db($databaseName, $connection))) {
-    showError();
-}
-
-mysql_set_charset('utf8');
-
-$gibbonRubricID = $_GET['gibbonRubricID'] ?? '';
-echo rubricEdit($guid, $connection, $gibbonRubricID);

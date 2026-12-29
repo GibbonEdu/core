@@ -35,7 +35,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view
     $page->addError(__('You do not have access to this action.'));
 } else {
     //Get action with highest precendence
-    $highestAction = getHighestGroupedAction($guid, $_GET['q'], $connection2);
+    $highestAction = getHighestGroupedAction($guid, '/modules/Activities/activities_view_register.php', $connection2);
     if ($highestAction == false) {
         $page->addError(__('The highest grouped action cannot be determined.'));
     } else {
@@ -43,8 +43,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view
             ->add(__('View Activities'), 'activities_view.php')
             ->add(__('Activity Registration'));
 
-        if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view_register') == false) {
-            //Acess denied
+        if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view_register.php') == false) {
+            // Access denied
             $page->addError(__('You do not have access to this action.'));
         } else {
 
@@ -73,7 +73,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view
                 } else {
                     $mode = $_GET['mode'] ?? '';
 
-                    if ($_GET['search'] != '' or $gibbonPersonID != '') {
+                    if ($search != '' or $gibbonPersonID != '') {
                         $params = [
                             "gibbonPersonID" => $gibbonPersonID,
                             "search" => $_GET['search'] ?? ''
@@ -85,6 +85,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view
                     $continue = false;
                     //Student
                     if ($roleCategory == 'Student' and $highestAction == 'View Activities_studentRegister') {
+                        $gibbonPersonID = $session->get('gibbonPersonID');
 
                             $dataStudent = array('gibbonPersonID' => $gibbonPersonID, 'gibbonSchoolYearID' => $gibbonSchoolYearID);
                             $sqlStudent = 'SELECT * FROM gibbonStudentEnrolment WHERE gibbonPersonID=:gibbonPersonID AND gibbonSchoolYearID=:gibbonSchoolYearID';
@@ -150,12 +151,11 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view
                             } else {
                                 $values = $result->fetch();
 
-                                //Check for existing registration
-
-                                    $dataReg = array('gibbonActivityID' => $gibbonActivityID, 'gibbonPersonID' => $session->get('gibbonPersonID'));
-                                    $sqlReg = 'SELECT * FROM gibbonActivityStudent WHERE gibbonActivityID=:gibbonActivityID AND gibbonPersonID=:gibbonPersonID';
-                                    $resultReg = $connection2->prepare($sqlReg);
-                                    $resultReg->execute($dataReg);
+                                // Check for existing registration
+                                $dataReg = array('gibbonActivityID' => $gibbonActivityID, 'gibbonPersonID' => $gibbonPersonID);
+                                $sqlReg = 'SELECT * FROM gibbonActivityStudent WHERE gibbonActivityID=:gibbonActivityID AND gibbonPersonID=:gibbonPersonID';
+                                $resultReg = $connection2->prepare($sqlReg);
+                                $resultReg->execute($dataReg);
 
                                 if (!empty($values['access']) && $values['access'] != 'Register') {
                                     echo "<div class='error'>";
@@ -285,7 +285,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view
                                 }
                             }
                         }
-                    } elseif ($mode = 'unregister') {
+                    } elseif ($mode == 'unregister') {
                         if ($continue == false) {
                             $page->addError(__('Your request failed due to a database error.'));
                         } else {

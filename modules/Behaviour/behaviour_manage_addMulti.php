@@ -51,7 +51,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Behaviour/behaviour_manage
 
     $settingGateway = $container->get(SettingGateway::class);
 
-    $form = Form::create('addform', $session->get('absoluteURL').'/modules/Behaviour/behaviour_manage_addMultiProcess.php?gibbonPersonID='.$_GET['gibbonPersonID'].'&gibbonFormGroupID='.$_GET['gibbonFormGroupID'].'&gibbonYearGroupID='.$_GET['gibbonYearGroupID'].'&type='.$_GET['type']);
+    $form = Form::create('addform', $session->get('absoluteURL').'/modules/Behaviour/behaviour_manage_addMultiProcess.php?gibbonPersonID='.$gibbonPersonID.'&gibbonFormGroupID='.$gibbonFormGroupID.'&gibbonYearGroupID='.$gibbonYearGroupID.'&type='.$type);
     $form->setFactory(DatabaseFormFactory::create($pdo));
     $form->addHiddenValue('address', '/modules/Behaviour/behaviour_manage_addMulti.php');
     $form->addRow()->addHeading('Step 1', __('Step 1'));
@@ -68,10 +68,10 @@ if (isActionAccessible($guid, $connection2, '/modules/Behaviour/behaviour_manage
             ->setURL('/modules/Behaviour/behaviour_manage.php')
             ->setIcon('search')
             ->displayLabel()
-            ->addParam('gibbonPersonID', $_GET['gibbonPersonID'])
-            ->addParam('gibbonFormGroupID', $_GET['gibbonFormGroupID'])
-            ->addParam('gibbonYearGroupID', $_GET['gibbonYearGroupID'])
-            ->addParam('type', $_GET['type']);
+            ->addParam('gibbonPersonID', $gibbonPersonID)
+            ->addParam('gibbonFormGroupID', $gibbonFormGroupID)
+            ->addParam('gibbonYearGroupID', $gibbonYearGroupID)
+            ->addParam('type', $type);
     }
 
     // Student

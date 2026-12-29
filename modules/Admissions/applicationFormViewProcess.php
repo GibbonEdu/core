@@ -22,6 +22,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 use Gibbon\Http\Url;
 use Gibbon\Data\Validator;
 use Gibbon\Domain\User\UserGateway;
+use Gibbon\Domain\User\FamilyAdultGateway;
 use Gibbon\Domain\Admissions\AdmissionsAccountGateway;
 
 require_once __DIR__ . '/../../gibbon.php';
@@ -43,6 +44,19 @@ if (isActionAccessible($guid, $connection2, '/modules/Admissions/applicationForm
         exit;
     }
 
+    // Only keep a familyID when the logged-in person is an adult on it
+    $gibbonFamilyID = $_POST['gibbonFamilyID'] ?? '';
+    if ($gibbonFamilyID !== '') {
+        $familyAdult = $container->get(FamilyAdultGateway::class)->selectBy(['gibbonFamilyID' => $gibbonFamilyID, 'gibbonPersonID' => $gibbonPersonID, 'childDataAccess' => 'Y'])->fetch();
+
+        if (empty($familyAdult)) {
+            header("Location: {$URL->withReturn('error1')}");
+            exit;
+        }
+    } else {
+        $gibbonFamilyID = null;
+    }
+
     // New account
     $admissionsAccountGateway = $container->get(AdmissionsAccountGateway::class);
     $accessID = $admissionsAccountGateway->getUniqueAccessID($guid.$user['email']);
@@ -52,8 +66,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Admissions/applicationForm
     $created = $admissionsAccountGateway->insert([
         'email'                => $user['email'],
         'accessID'             => $accessID,
-        'gibbonPersonID'       => $session->get('gibbonPersonID'),
-        'gibbonFamilyID'       => $_POST['gibbonFamilyID'] ?? null,
+        'gibbonPersonID'       => $gibbonPersonID,
+        'gibbonFamilyID'       => $gibbonFamilyID,
         'accessToken'          => $accessToken,
         'timestampTokenExpire' => $accessExpiry,
         'timestampActive'      => date('Y-m-d H:i:s'),

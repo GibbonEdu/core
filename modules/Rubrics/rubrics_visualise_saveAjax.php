@@ -25,12 +25,16 @@ require_once __DIR__ . "/../../gibbon.php";
 $_POST = $container->get(Validator::class)->sanitize($_POST);
 
 $img = $_POST['img'] ?? null;
-$gibbonPersonID = !empty($_POST['gibbonPersonID']) ? str_pad($_POST['gibbonPersonID'], 10, '0', STR_PAD_LEFT) : null;
+$gibbonPersonID = !empty($_POST['gibbonPersonID']) ? str_pad($_POST['gibbonPersonID'], 10, '0', STR_PAD_LEFT) : '';
 $gibbonPersonID = preg_replace('/[^a-zA-Z0-9]/', '', $gibbonPersonID);
 
 $absolutePath = $session->get('absolutePath');
 
 if (!$session->has('gibbonPersonID')) {
+    return;
+}
+
+if (isActionAccessible($guid, $connection2, '/modules/Reports/reporting_write_byStudent.php') == false && isActionAccessible($guid, $connection2, '/modules/ATL/atl_write_data.php') == false) {
     return;
 }
 
@@ -44,6 +48,20 @@ list(, $img)      = explode(',', $img);
 $img = base64_decode($img);
 
 if ($img === false || mb_stripos($type, 'image/png') === false) {
+    return;
+}
+
+// Size Validation (max 5 Megabytes)
+$maxFileSize = 5 * 1024 * 1024; 
+if (strlen($img) > $maxFileSize) {
+    return;
+}
+
+// Inspect the actual byte headers of the decoded content
+$finfo = new finfo(FILEINFO_MIME_TYPE);
+$mimeType = $finfo->buffer($img);
+
+if ($mimeType !== 'image/png') {
     return;
 }
 

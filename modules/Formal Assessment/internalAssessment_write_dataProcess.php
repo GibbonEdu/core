@@ -20,10 +20,11 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
 use Gibbon\Data\Validator;
-use Gibbon\Domain\FormalAssessment\InternalAssessmentColumnGateway;
+use Gibbon\Services\Format;
 use Gibbon\Domain\School\GradeScaleGateway;
 use Gibbon\Contracts\Filesystem\FileHandler;
-use Gibbon\Services\Format;
+use Gibbon\Domain\Timetable\CourseEnrolmentGateway;
+use Gibbon\Domain\FormalAssessment\InternalAssessmentColumnGateway;
 
 require_once __DIR__ . '/../../gibbon.php';
 
@@ -36,16 +37,29 @@ $URL = $session->get('absoluteURL').'/index.php?q=/modules/'.getModuleName($_GET
 if (isActionAccessible($guid, $connection2, '/modules/Formal Assessment/internalAssessment_write_data.php') == false) {
     $URL .= '&return=error0';
     header("Location: {$URL}");
+    exit;
 } else {
     if (empty($_POST)) {
         $URL .= '&return=error3';
         header("Location: {$URL}");
+        exit;
     } else {
         //Proceed!
+
+        // Check that the user has access to the class, or has access to all classes
+        $highestAction = getHighestGroupedAction($guid, '/modules/Formal Assessment/internalAssessment_write_data.php', $connection2); 
+        $class = $container->get(CourseEnrolmentGateway::class)->getCourseClassAccessByTeacher($gibbonCourseClassID, $session->get('gibbonPersonID'));
+        if (!($highestAction == 'Write Internal Assessments_all' || ($highestAction == 'Write Internal Assessments_myClasses' && !empty($class)) )) {
+            $URL .= '&return=error0';
+            header("Location: {$URL}");
+            exit;
+        }
+
         //Check if gibbonInternalAssessmentColumnID and gibbonCourseClassID specified
         if ($gibbonInternalAssessmentColumnID == '' or $gibbonCourseClassID == '') {
             $URL .= '&return=error1';
             header("Location: {$URL}");
+            exit;
         } else {
             try {
                 
@@ -54,12 +68,13 @@ if (isActionAccessible($guid, $connection2, '/modules/Formal Assessment/internal
             } catch (PDOException $e) {
                 $URL .= '&return=error2';
                 header("Location: {$URL}");
-                exit();
+                exit;
             }
 
             if ($result->rowCount() != 1) {
                 $URL .= '&return=error2';
                 header("Location: {$URL}");
+                exit;
             } else {
                 $row = $result->fetch();
 
@@ -249,8 +264,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Formal Assessment/internal
                     $complete = 'Y';
                 }
                 try {
-                    $data = array('attachment' => $attachment, 'description' => $description, 'completeDate' => $completeDate, 'complete' => $complete, 'gibbonInternalAssessmentColumnID' => $gibbonInternalAssessmentColumnID);
-                    $sql = 'UPDATE gibbonInternalAssessmentColumn SET attachment=:attachment, description=:description, completeDate=:completeDate, complete=:complete WHERE gibbonInternalAssessmentColumnID=:gibbonInternalAssessmentColumnID';
+                    $data = array('attachment' => $attachment, 'description' => $description, 'completeDate' => $completeDate, 'complete' => $complete, 'gibbonInternalAssessmentColumnID' => $gibbonInternalAssessmentColumnID, 'gibbonCourseClassID' => $gibbonCourseClassID);
+                    $sql = 'UPDATE gibbonInternalAssessmentColumn SET attachment=:attachment, description=:description, completeDate=:completeDate, complete=:complete WHERE gibbonInternalAssessmentColumnID=:gibbonInternalAssessmentColumnID AND gibbonCourseClassID=:gibbonCourseClassID';
                     $result = $connection2->prepare($sql);
                     $result->execute($data);
                 } catch (PDOException $e) {
@@ -275,9 +290,11 @@ if (isActionAccessible($guid, $connection2, '/modules/Formal Assessment/internal
                 if ($partialFail == true) {
                     $URL .= '&return=warning1';
                     header("Location: {$URL}");
+                    exit;
                 } else {
                     $URL .= '&return=success0';
                     header("Location: {$URL}");
+                    exit;
                 }
             }
         }

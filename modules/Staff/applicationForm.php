@@ -24,11 +24,10 @@ use Gibbon\Forms\Form;
 use Gibbon\Forms\CustomFieldHandler;
 use Gibbon\Forms\DatabaseFormFactory;
 use Gibbon\Forms\PersonalDocumentHandler;
-
-//Module includes from User Admin (for custom fields)
-include './modules/User Admin/moduleFunctions.php';
+use Gibbon\Forms\PersonalDataFieldSettings;
 
 $settingGateway = $container->get(SettingGateway::class);
+$personalDataFields = $container->get(PersonalDataFieldSettings::class);
 
 $proceed = false;
 $public = false;
@@ -71,10 +70,10 @@ if ($proceed == false) {
     }
 
     $returnExtra = '';
-    if (isset($_GET['id'])) {
-        if ($_GET['id'] != '') {
-            $returnExtra .= '<br/><br/>'.__('If you need to contact the school in reference to this application, please quote the following number(s):').' <b><u>'.$_GET['id'].'</b></u>.';
-        }
+    $id = $_GET['id'] ?? '';
+    if (is_string($id) && !empty($id)) {
+        $id = preg_replace('/[^0-9,\s]/', '', $id);
+        $returnExtra .= '<br/><br/>'.__('If you need to contact the school in reference to this application, please quote the following number(s):').' <b><u>'.$id.'</b></u>.';
     }
     if ($session->get('organisationHRName') != '' and $session->get('organisationHREmail') != '') {
         $returnExtra .= '<br/><br/>'.sprintf(__('Please contact %1$s if you have any questions, comments or complaints.'), "<a href='mailto:".$session->get('organisationHREmail')."'>".$session->get('organisationHRName').'</a>');
@@ -174,19 +173,21 @@ if ($proceed == false) {
 
             $form->addRow()->addHeading('Background Data', __('Background Data'));
 
-            $row = $form->addRow();
+            $isVisible = fn ($name) => $personalDataFields->isVisible($name, 'Staff');
+
+            $row = $form->addRow()->onlyIf($isVisible('languageFirst'));
                 $row->addLabel('languageFirst', __('First Language'))->description(__('Student\'s native/first/mother language.'));
                 $row->addSelectLanguage('languageFirst')->required();
 
-            $row = $form->addRow();
+            $row = $form->addRow()->onlyIf($isVisible('languageSecond'));
                 $row->addLabel('languageSecond', __('Second Language'));
                 $row->addSelectLanguage('languageSecond')->placeholder('');
 
-            $row = $form->addRow();
+            $row = $form->addRow()->onlyIf($isVisible('languageThird'));
                 $row->addLabel('languageThird', __('Third Language'));
                 $row->addSelectLanguage('languageThird')->placeholder('');
 
-            $row = $form->addRow();
+            $row = $form->addRow()->onlyIf($isVisible('countryOfBirth'));
                 $row->addLabel('countryOfBirth', __('Country of Birth'));
                 $row->addSelectCountry('countryOfBirth')->required();
 

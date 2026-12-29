@@ -88,6 +88,11 @@ if (!$proceed) {
         return;
     }
 
+    if (empty($application['status']) || $application['status'] == 'Incomplete') {
+        $page->addError(__('You do not have access to this action.'));
+        return;
+    }
+
     if (!$formPayment->isEnabled()) {
         $page->addError(__('Online payment options are not available at this time.'));
         return;

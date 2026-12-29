@@ -19,6 +19,10 @@ You should have received a copy of the GNU General Public License
 along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
+use Gibbon\Domain\Markbook\MarkbookColumnGateway;
+use Gibbon\Module\Markbook\MarkbookGate;
+use Gibbon\Support\Facades\Access;
+
 require_once __DIR__ . '/../../gibbon.php';
 
 $gibbonCourseClassID = $_POST['gibbonCourseClassID'] ?? '';
@@ -36,36 +40,27 @@ if (isActionAccessible($guid, $connection2, '/modules/Markbook/markbook_edit_del
     if ($gibbonMarkbookColumnID == '' or $gibbonCourseClassID == '') {
         $URL .= '&return=error1';
         header("Location: {$URL}");
-    } else {
-        try {
-            $data = array('gibbonMarkbookColumnID' => $gibbonMarkbookColumnID, 'gibbonCourseClassID' => $gibbonCourseClassID);
-            $sql = 'SELECT * FROM gibbonMarkbookColumn WHERE gibbonMarkbookColumnID=:gibbonMarkbookColumnID AND gibbonCourseClassID=:gibbonCourseClassID';
-            $result = $connection2->prepare($sql);
-            $result->execute($data);
-        } catch (PDOException $e) {
-            $URL .= '&return=error2';
-            header("Location: {$URL}");
-            exit();
-        }
+        exit;
+    } 
+    
+    $markbookColumnGateway = $container->get(MarkbookColumnGateway::class);
+    $markbookColumn = $container->get(MarkbookGate::class)->withAccess(Access::get('Markbook', 'markbook_edit_delete'))->getAllowedColumnGroup($gibbonMarkbookColumnID, $gibbonCourseClassID);
 
-        if ($result->rowCount() != 1) {
-            $URL .= '&return=error2';
-            header("Location: {$URL}");
-        } else {
-            //Write to database
-            try {
-                $data = array('gibbonMarkbookColumnID' => $gibbonMarkbookColumnID);
-                $sql = 'DELETE FROM gibbonMarkbookColumn WHERE gibbonMarkbookColumnID=:gibbonMarkbookColumnID';
-                $result = $connection2->prepare($sql);
-                $result->execute($data);
-            } catch (PDOException $e) {
-                $URL .= '&return=error2';
-                header("Location: {$URL}");
-                exit();
-            }
-
-            $URLDelete = $URLDelete.'&return=success0';
-            header("Location: {$URLDelete}");
-        }
+    if (empty($markbookColumn)) {
+        $URL .= '&return=error0';
+        header("Location: {$URL}");
+        exit;
     }
+
+    $deleted = $markbookColumnGateway->delete($markbookColumn['gibbonMarkbookColumnID']);
+    
+    if (!$deleted) {
+        $URL .= '&return=error2';
+        header("Location: {$URL}");
+        exit();
+    }
+
+    $URLDelete = $URLDelete.'&return=success0';
+    header("Location: {$URLDelete}");
+    
 }

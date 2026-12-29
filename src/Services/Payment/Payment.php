@@ -140,16 +140,19 @@ class Payment implements PaymentInterface
     public function requestPayment($amount, $reason = 'Purchase') : string
     {
         if (!$this->isEnabled()) {
+            error_log('Payment Gateway Failed: '.$this->paymentGatewaySetting.' - payments are not enabled');
             return self::RETURN_ERROR_NOT_ENABLED;
         }
 
         $configured = $this->setupPaymentGateway();
 
         if (!$configured) {
+            error_log('Payment Gateway Failed: '.$this->paymentGatewaySetting.' - gateway is not configured');
             return self::RETURN_ERROR_CONFIG;
         }
 
         if (empty($amount)) {
+            error_log('Payment Gateway Failed: '.$this->paymentGatewaySetting.' - invalid amount');
             return self::RETURN_ERROR_AMOUNT;
         }
 
@@ -168,6 +171,7 @@ class Payment implements PaymentInterface
             exit;
         } elseif (stripos($response->getMessage(), 'currency') !== false) {
             // Payment not possible
+            error_log('Payment Gateway Failed: '.$this->paymentGatewaySetting.' - '.$response->getMessage());
             return self::RETURN_ERROR_CURRENCY;
         }
         // Payment failed
@@ -179,18 +183,21 @@ class Payment implements PaymentInterface
     {
         $configured = $this->setupPaymentGateway();
         if (!$configured) {
+            error_log('Payment Gateway Failed: '.$this->paymentGatewaySetting.' - gateway is not configured');
             return self::RETURN_ERROR_CONFIG;
         }
 
         $paymentState = $_REQUEST['paymentState'] ?? '';
         if ($paymentState == 'cancel') {
             $this->result['status'] = 'Cancelled';
+            error_log('Payment cancelled: '.$this->paymentGatewaySetting.' - cancelled by user');
             return self::RETURN_CANCEL;
         }
 
         $amount = $_GET['amount'] ?? '';
         if (empty($amount)) {
             $this->result['status'] = 'Failed';
+            error_log('Payment Gateway Failed: '.$this->paymentGatewaySetting.' - return amount is missing');
             return self::RETURN_ERROR_AMOUNT;
         }
 
@@ -199,6 +206,7 @@ class Payment implements PaymentInterface
 
         if (empty($response)) {
             $this->result['status'] = 'Failed';
+            error_log('Payment Gateway Failed: '.$this->paymentGatewaySetting.' - '.(empty($_GET['token']) ? 'return token is missing' : 'payment could not be confirmed'));
             return self::RETURN_ERROR_CONNECT;
         }
 
@@ -206,8 +214,10 @@ class Payment implements PaymentInterface
         $this->result = $this->handlePaymentResponse($response);
 
         if ($this->result['status'] == 'Failed') {
+            error_log('Payment Gateway Failed: '.$this->paymentGatewaySetting.' - '.($this->result['message'] ?? 'payment was not completed'));
             return self::RETURN_ERROR_GENERAL;
         } elseif (empty($this->result['gibbonPaymentID'])) {
+            error_log('Payment not recorded: '.$this->paymentGatewaySetting.' - payment succeeded but was not recorded');
             return self::RETURN_SUCCESS_WARNING;
         } else {
             return self::RETURN_SUCCESS;

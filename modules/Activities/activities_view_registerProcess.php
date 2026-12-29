@@ -20,11 +20,12 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
 use Gibbon\Comms\NotificationEvent;
+use Gibbon\Data\Validator;
+use Gibbon\Domain\Activities\ActivityGateway;
+use Gibbon\Domain\Students\StudentGateway;
 use Gibbon\Domain\System\LogGateway;
 use Gibbon\Domain\System\SettingGateway;
 use Gibbon\Services\Format;
-use Gibbon\Domain\Activities\ActivityGateway;
-use Gibbon\Data\Validator;
 
 require_once __DIR__ . '/../../gibbon.php';
 
@@ -37,8 +38,9 @@ $logGateway = $container->get(LogGateway::class);
 $mode = $_POST['mode'] ?? '';
 $gibbonActivityID = $_POST['gibbonActivityID'] ?? '';
 $gibbonPersonID = $_POST['gibbonPersonID'] ?? '';
-$URL = $session->get('absoluteURL').'/index.php?q=/modules/'.getModuleName($_POST['address'])."/activities_view_register.php&gibbonActivityID=$gibbonActivityID&gibbonPersonID=$gibbonPersonID&mode=$mode&search=".$_GET['search'];
-$URLSuccess = $session->get('absoluteURL').'/index.php?q=/modules/'.getModuleName($_POST['address'])."/activities_view.php&gibbonPersonID=$gibbonPersonID&search=".$_GET['search'];
+$search = $_GET['search'] ?? '';
+$URL = $session->get('absoluteURL').'/index.php?q=/modules/'.getModuleName($_POST['address'])."/activities_view_register.php&gibbonActivityID=$gibbonActivityID&gibbonPersonID=$gibbonPersonID&mode=$mode&search=".$search;
+$URLSuccess = $session->get('absoluteURL').'/index.php?q=/modules/'.getModuleName($_POST['address'])."/activities_view.php&gibbonPersonID=$gibbonPersonID&search=".$search;
 
 if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view_register.php') == false) {
     $URL .= '&return=error0';
@@ -60,12 +62,32 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_view
         //Check access controls
         $access = $settingGateway->getSettingByScope('Activities', 'access');
 
-        if ($access != 'Register') {
-            //Fail0
+        if ($access != 'Register' || ($mode != 'register' && $mode != 'unregister')) {
+            // Fail0
             $URL .= '&return=error0';
             header("Location: {$URL}");
             exit;
         } else {
+            // Check for student access to registration
+            if ($highestAction == 'View Activities_studentRegister' && $gibbonPersonID != $session->get('gibbonPersonID')) {
+                $URL .= '&return=error0';
+                header("Location: {$URL}");
+                exit;
+            }
+            
+            // Check for parent access to registration via child access
+            if ($highestAction == 'View Activities_studentRegisterByParent') {
+                $children = $container->get(StudentGateway::class)
+                    ->selectAnyStudentsByFamilyAdult($session->get('gibbonSchoolYearID'), $session->get('gibbonPersonID'))
+                    ->fetchGroupedUnique();
+
+                if (empty($children[$gibbonPersonID])) {
+                    $URL .= '&return=error0';
+                    header("Location: {$URL}");
+                    exit;
+                }
+            }
+
             //Proceed!
             //Check if gibbonActivityID and gibbonPersonID specified
             if ($gibbonActivityID == '' or $gibbonPersonID == '') {
