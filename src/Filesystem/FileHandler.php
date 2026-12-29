@@ -52,15 +52,15 @@ class FileHandler implements FileHandlerInterface
      * {@inheritdoc}
      */
     public function recordFileUpload(array $metaData, string $foreignTable, int|string $foreignTableID, string $foreignColumn)
-    {
+    {     
         $relativePath = FileValidator::trimPath((string) ($metaData['filePath'] ?? ''));
         $realPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
         if ($realPath === null) {
             return false;
         }
-
+      
         $metaData['filePath'] = $relativePath;
-
+      
         // Begin database transaction
         $this->db->beginTransaction();
 
@@ -100,20 +100,19 @@ class FileHandler implements FileHandlerInterface
                 $this->db->rollBack();
                 return false;
             }
-
-            // Store old file path for deletion after transaction commits
-            $oldFilePath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), (string) ($oldFile['filePath'] ?? ''));
-            if ($oldFilePath === $realPath) {
-                $oldFilePath = null;
+          
+            $oldRealPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), (string) ($oldFile['filePath'] ?? ''));
+            if ($oldRealPath !== null && $oldRealPath !== $realPath) {
+                $oldFilePath = $oldFile['filePath'];
             }
         }
 
         // All operations succeeded, commit the transaction
         $this->db->commit();
-
+      
         // Delete old file only after successful commit (for updates only)
-        if (!empty($oldFilePath)) {
-            unlink($oldFilePath);
+        if ($oldFilePath !== null) {
+            $this->unlinkIfUnused($oldFilePath);
         }
 
         // Return $gibbonFileID
@@ -143,7 +142,7 @@ class FileHandler implements FileHandlerInterface
             'fileExtension' => $metaData['fileExtension'] ?? '',
             'fileSize' => $metaData['fileSize'] ?? '',
             'mimeType' => $metaData['mimeType'] ?? '',
-            'gibbonPersonIDOwner' => $metaData['gibbonPersonIDOwner'] ?? '',
+            'gibbonPersonIDOwner' => !empty($metaData['gibbonPersonIDOwner']) ? $metaData['gibbonPersonIDOwner'] : null,
             'uploadedAt' => date('Y-m-d H:i:s'),
             'checksum' => $checksum
         ];
@@ -173,50 +172,114 @@ class FileHandler implements FileHandlerInterface
      */
     public function deleteFile(string $foreignTable, int|string $foreignTableID, string $foreignColumn)
     {
-        // Begin database transaction
         $this->db->beginTransaction();
 
-        // Find the pointer and get the gibbonFileID and filePath
         $filePointer = $this->filePointerGateway->getFileAndPointerID($foreignTable, $foreignTableID, $foreignColumn);
-            
-        if (empty($filePointer)) {
+        if (empty($filePointer) || !$this->filePointerGateway->delete($filePointer['gibbonFilePointerID'])) {
             $this->db->rollBack();
             return false;
         }
 
         $gibbonFileID = $filePointer['gibbonFileID'];
         $filePath = $filePointer['filePath'];
-            
-        // Delete the pointer
-        if (!$this->filePointerGateway->delete($filePointer['gibbonFilePointerID'])) {
+        $pointersExist = $this->filePointerGateway->countPointersByFileID($gibbonFileID)->fetch();
+        $pointerCount = (int) ($pointersExist['count'] ?? 0);
+
+        if ($pointerCount == 0 && !$this->fileGateway->delete($gibbonFileID)) {
             $this->db->rollBack();
             return false;
         }
-
-        // Check if the file has any other pointers
-        $pointersExist = $this->filePointerGateway->countPointersByFileID($gibbonFileID)->fetch();
-        $pointerCount = $pointersExist['count'];
-        $absolutePath = null;
-
-        if ($pointerCount == 0) {
-            // Delete the record from gibbonFile table
-            if (!$this->fileGateway->delete($gibbonFileID)) {
-                $this->db->rollBack();
-                return false;
-            }
-                
-            // Store file path for deletion after transaction commits
-            $absolutePath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), (string) $filePath);
-        }
-
-        // All operations succeeded, commit the transaction
+      
         $this->db->commit();
 
-        // Delete physical file only after successful commit (if no other pointers existed)
-        if ($pointerCount == 0 && !empty($absolutePath)) {
+        if ($pointerCount == 0) {
+            $this->unlinkIfUnused($filePath);
+        }
+
+        return true;
+    }
+
+    /**
+     * Stage an editor upload in gibbonFile without creating a pointer
+     * @param array $metaData File metadata array
+     * @return string|false gibbonFileID on success, false on failure
+     */
+    public function stageEditorUpload(array $metaData)
+    {
+        $filePath = $metaData['filePath'] ?? '';
+        $existing = $this->fileGateway->getByFilePath($filePath);
+
+        if (!empty($existing['gibbonFileID'])) {
+            return (string) (int) $existing['gibbonFileID'];
+        }
+
+        $storedPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $filePath);
+        $uploadPath = realpath((string) ($metaData['absolutePath'] ?? ''));
+      
+        if ($storedPath === null || $uploadPath === false || $storedPath !== str_replace('\\', '/', $uploadPath)) {
+            return false;
+        }
+
+        $gibbonFileID = $this->insertAndUpdateFile($metaData);
+        if (empty($gibbonFileID)) {
+            $this->unlinkIfUnused($filePath);
+            return false;
+        }
+
+        return $gibbonFileID;
+    }
+
+    /**
+     * A staged editor file is still in use when another record, pointer, or HTML field stores its path.
+     */
+    public function isEditorFileUsed(string $filePath, int|string $gibbonFileID): bool
+    {
+        if (!empty($this->fileGateway->getOtherFileByPath($filePath, $gibbonFileID))) {
+            return true;
+        }
+
+        return $this->fileGateway->isFilePathInText($filePath);
+    }
+
+    /**
+     * Remove one unused editor file. The scan records HTML use. The disk file stays when another gibbonFile row still stores the path.
+     */
+    public function deleteUnusedEditorFile(int|string $gibbonFileID): bool
+    {
+        $file = $this->fileGateway->getByID($gibbonFileID);
+        if (empty($file['filePath'])) {
+            return false;
+        }
+
+        $pointersExist = $this->filePointerGateway->countPointersByFileID($gibbonFileID)->fetch();
+        $pointerCount = (int) ($pointersExist['count'] ?? 0);
+        if ($pointerCount > 0) {
+            return false;
+        }
+
+        if (!$this->fileGateway->delete($gibbonFileID)) {
+            return false;
+        }
+
+        $this->unlinkIfUnused($file['filePath']);
+
+        return true;
+    }
+
+    protected function unlinkIfUnused(string $filePath): void
+    {
+        if (!empty($this->fileGateway->getByFilePath($filePath))) {
+            return;
+        }
+
+        $absolutePath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $filePath);
+        if ($absolutePath !== null) {
             unlink($absolutePath);
         }
-        
-        return true;
+    }
+
+    protected function getStoredFilePath(string $filePath): ?string
+    {
+        return FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $filePath);
     }
 }
