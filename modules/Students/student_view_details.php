@@ -40,7 +40,7 @@ if (!Access::allows('Students', 'student_view_details')) {
         return;
     }
 
-    $gibbonPersonID = $_GET['gibbonPersonID'] ?? '';
+    $gibbonPersonID = !empty($_GET['gibbonPersonID'] ) ? str_pad($_GET['gibbonPersonID'] , 10, '0', STR_PAD_LEFT) : '';
     $search = $_GET['search'] ?? '';
     $allStudents = $_GET['allStudents'] ?? '';
     $sort = $_GET['sort'] ?? '';

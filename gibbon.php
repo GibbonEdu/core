@@ -23,6 +23,7 @@ use Gibbon\Http\Url;
 use Gibbon\Data\Validator;
 use Gibbon\Session\TokenHandler;
 use Gibbon\Services\ModuleLoader;
+use Gibbon\Forms\Layout\WebLink;
 
 // Handle fatal errors more gracefully
 register_shutdown_function(function () {
@@ -148,30 +149,40 @@ if (!empty($session->get('module'))) {
 $validator = $container->get(Validator::class);
 $_GET = $validator->sanitizeUrlParams($_GET);
 $tokenHandler = $container->get(TokenHandler::class);
+WebLink::setTokenHandler($tokenHandler);
 
-// Check for CSRF token and nonce when posting any form
-if (!empty($_POST) && count($_POST) > 1 && stripos($_SERVER['PHP_SELF'], 'Process.php') !== false) {
+// A process script is a form post. A payment gateway return is not.
+$scriptName = basename($_SERVER['PHP_SELF'] ?? '');
+$isProcessScript = (bool) preg_match('/process(bulk)?(exportcontents)?\.php$/i', $scriptName);
+$isBulkExport = (bool) preg_match('/processbulk\.php$/i', $scriptName) && (($_POST['action'] ?? '') === 'export');
+$isAjaxProcess = stripos($scriptName, 'ajax') !== false;
+$isPaymentScript = isset($_REQUEST['paymentState']);
+
+if ($isProcessScript && !$isPaymentScript) {
     
-    // Ensure the request originates within the system
-    if (!str_starts_with($_SERVER['HTTP_REFERER'], $session->get('absoluteURL'))) {
-        $URL = Url::fromRoute()->withQueryParam('return', 'error0');
-        header("Location: {$URL}");
+    $referrer = (new Url($_SERVER['HTTP_REFERER'] ?? ''));
+    $origin = Url::fromHandlerRoute('index.php')->withAbsoluteUrl();
+
+    // Ensure the referrer originates within the system, otherwise default to the base index page
+    $URL = Url::isSameOrigin($referrer, $origin)
+        ? $referrer
+        : $origin;
+
+    // Ensure a POST is being made to a process page
+    if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        header("Location: {$URL->withReturn('error0')}");
         exit;
     }
 
-    // Validate CSRF token
+    // Ensure a valid CSRF token is present
     if (!$tokenHandler->validateCsrfToken()) {
-        $URL = $_SERVER['HTTP_REFERER'].'&return=error9';
-        header("Location: {$URL}");
+        header("Location: {$URL->withReturn('error9')}");
         exit;
     }
 
-    // Validate nonce
-    if (!$tokenHandler->validateNonce()) {
-        $URL = $_SERVER['HTTP_REFERER'].'&return=error10';
-        header("Location: {$URL}");
+    // A repeated ajax call keeps the same token. A bulk export does not reload the form.
+    if (!$isAjaxProcess && !$isBulkExport && !$tokenHandler->validateNonce()) {
+        header("Location: {$URL->withReturn('error10')}");
         exit;
     }
 }
-
-

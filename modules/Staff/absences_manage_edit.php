@@ -181,7 +181,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/absences_manage_edit
             ->addClass('w-full mr-1')
             ->isRequired();
         $col->addTime('timeEnd')
-            ->chainedTo('timeStart', false)
+            ->chainedFrom('timeStart', false)
             ->addClass('w-full')
             ->isRequired();
 

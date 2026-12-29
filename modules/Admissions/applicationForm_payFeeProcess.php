@@ -65,20 +65,33 @@ if (empty($accessID) || empty($identifier) || empty($gibbonFormID)) {
     $formPayment->setCancelURL($URLPayment->withAbsoluteUrl());
     
     if (!$formPayment->incomingPayment()) {
+        // Check that the application form has been submitted before payment
+        if (empty($formData->getStatus()) || $formData->getStatus() == 'Incomplete') {
+            header("Location: {$URL->withReturn($source == 'submission' ? 'error3' : 'error0')}");
+            exit;
+        }
+
         // Check that accounts exist and are accessible
         if (empty($account) || empty($formData)) {
+            error_log('Payment Gateway Failed: '.$feeType.' '.$identifier.' - account was not loaded');
             header("Location: {$URL->withReturn($source == 'submission' ? 'success5' : 'error0')}");
             exit;
         }
 
         // Check that payment is possible
         if (!$formPayment->isEnabled()) {
-            header("Location: {$URL->withReturn($source == 'submission' ? 'success5' : 'error4')}");
+            $formData->setResult($formPayment->getFormFeeClass().'Result', 'error1');
+            $formData->save($identifier);
+            error_log('Payment Gateway Failed: '.$feeType.' '.$identifier.' - payments are not enabled');
+            header("Location: {$URL->withReturn($source == 'submission' ? 'success5' : 'error1')}");
             exit;
         }
 
         // Check that payment is possible
         if (!$formPayment->hasFormFee() || $formPayment->getFormFee() != $feeAmount) {
+            $formData->setResult($formPayment->getFormFeeClass().'Result', 'error5');
+            $formData->save($identifier);
+            error_log('Payment Gateway Failed: '.$feeType.' '.$identifier.' - fee amount '.$feeAmount.' does not match '.$formPayment->getFormFee());
             header("Location: {$URL->withReturn($source == 'submission' ? 'success5' : 'error5')}");
             exit;
         }
@@ -92,29 +105,37 @@ if (empty($accessID) || empty($identifier) || empty($gibbonFormID)) {
         // Attempt payment if everything is set up for it
         $return = $formPayment->requestPayment($formPayment->getFormFee(), __('Application Fee'));
         if (!empty($return)) {
-            header("Location: {$URL->withReturn($source == 'submission' ? 'success5' : $return)}");
+            $formData->setResult($formPayment->getFormFeeClass().'Result', $return);
+            $formData->save($identifier);
+            error_log('Payment Gateway Failed: '.$feeType.' '.$identifier.' - '.$return);
+            $submissionReturn = $return == 'error3' ? 'success4' : 'success5';
+            header("Location: {$URL->withReturn($source == 'submission' ? $submissionReturn : $return)}");
             exit;
         }
         
     } else {
         // Check everything is still setup for payment post-redirect
         if (!$formPayment->isEnabled() || !$formPayment->hasFormFee() || empty($account) || empty($formData)) {
+            $return = empty($account) || empty($formData) ? 'error0' : (!$formPayment->isEnabled() ? 'error1' : 'error4');
+            $formData->setResult($formPayment->getFormFeeClass().'Result', $return);
+            $formData->save($identifier);
+            error_log('Payment Gateway Failed: '.$feeType.' '.$identifier.' - '.$return);
             $formPayment->sendPaymentUncertainEmail();
-            header("Location: {$URL->withReturn($source == 'submission' ? 'success2' : 'error4')}");
+            header("Location: {$URL->withReturn($return)}");
             exit;
         }
 
         // Finalize payment
         $return = $formPayment->confirmPayment();
         $result = $formPayment->getPaymentResult();
-        $gibbonPaymentID = $result['gibbonPaymentID'];
+        $gibbonPaymentID = $result['gibbonPaymentID'] ?? null;
 
         $formData->set($formPayment->getFormFeeClass().'Complete', !empty($gibbonPaymentID) ? 'Y' : 'N');
         $formData->setResult($formPayment->getFormFeeClass().'Result', $return);
         $formData->setResult($formPayment->getFormFeeField(), $gibbonPaymentID);
         $updated = $formData->save($identifier);
 
-        if ($result && $result['success']) {
+        if (!empty($result['success'])) {
             // Payment was successful. Yeah!
             if (!empty($gibbonPaymentID) && !empty($updated)) {
                 $receiptSent = $formPayment->sendPaymentSuccessEmail($account['email']);
@@ -125,15 +146,17 @@ if (empty($accessID) || empty($identifier) || empty($gibbonFormID)) {
                 header("Location: {$URL->withReturn($source == 'submission' ? 'success3' : 'warning2')}");
                 exit;
             }
-        } elseif ($result && $result['status'] == 'Cancelled') {
+        } elseif (($result['status'] ?? '') == 'Cancelled') {
             // Payment was cancelled by the end user
+            error_log('Payment cancelled: '.$feeType.' '.$identifier.' - '.$return);
             if ($source == 'submission') $formPayment->sendPaymentCancelled();
-            header("Location: {$URL->withReturn($source == 'submission' ? 'success2' : $return)}");
+            header("Location: {$URL->withReturn($return)}");
             exit;
         } else {
             // Payment did not go through, or something else happened.
+            error_log('Payment Gateway Failed: '.$feeType.' '.$identifier.' - '.$return);
             $formPayment->sendPaymentFailedNotRecordedEmail();
-            $submissionReturn = $return == 'error3' ? 'success4' : 'success2'; 
+            $submissionReturn = $return == 'error3' ? 'success4' : $return;
             header("Location: {$URL->withReturn($source == 'submission' ? $submissionReturn : $return)}");
             exit;
         }

@@ -92,22 +92,28 @@ class LogGateway extends QueryableGateway
                     ->bindValue('endDate', $endDate);
             },
             'array' => function ($query, $array) {
-                $array = unserialize($array);
-                if (is_array($array)) {
-                    $count = 0;
-                    foreach ($array as $key => $value) {
-                        $bindKey = 'key' . $count;
-                        $bindValue = 'value' . $count;
-
-                        $query
-                            ->where('serialisedArray LIKE CONCAT("%", :'.$bindKey.', "%;%", :'.$bindValue.', "%")')
-                            ->bindValue($bindKey, $key)
-                            ->bindValue($bindValue, $value);
-                        
-                        $count++;
-                    }
+                if (!is_array($array)) {
                     return $query;
                 }
+
+                $count = 0;
+                foreach ($array as $key => $value) {
+                    if (!is_scalar($key) || !is_scalar($value)) {
+                        continue;
+                    }
+
+                    $bindKey = 'key'.$count;
+                    $bindValue = 'value'.$count;
+
+                    $query
+                        ->where('serialisedArray LIKE CONCAT("%", :'.$bindKey.', "%;%", :'.$bindValue.', "%")')
+                        ->bindValue($bindKey, $key)
+                        ->bindValue($bindValue, $value);
+
+                    $count++;
+                }
+
+                return $query;
             }
         ]);
 
@@ -126,6 +132,17 @@ class LogGateway extends QueryableGateway
                 ORDER BY gibbonLog.timestamp DESC";
 
         return $this->db()->select($sql, $data);
+    }
+
+    public static function getLogData($serialisedArray): array
+    {
+        if (!is_string($serialisedArray) || $serialisedArray === '') {
+            return [];
+        }
+
+        $data = @unserialize($serialisedArray, ['allowed_classes' => false]);
+
+        return is_array($data) ? $data : [];
     }
 
     public function getLogByID($gibbonLogID)
@@ -147,6 +164,31 @@ class LogGateway extends QueryableGateway
         $sql = "DELETE FROM gibbonLog WHERE FIND_IN_SET(title, :titleList) AND timestamp <= :cutoffDate";
 
         return $this->db()->delete($sql, $data);
+    }
+
+    /**
+     * Counts the logs with any of the given titles from an IP address within the last number of minutes.
+     * Time is compared in SQL so it uses the same clock as the stored timestamp, and logs from
+     * all school years are included. The IP is shortened to the column length to match how it is stored.
+     *
+     * @param string $ip
+     * @param string[] $titles
+     * @param int $minutes
+     * @return int
+     */
+    public function countRecentByIPAndTitle(string $ip, array $titles, int $minutes): int
+    {
+        if ($ip === '' || empty($titles)) {
+            return 0;
+        }
+
+        $data = ['ip' => substr($ip, 0, 15), 'titleList' => implode(',', $titles), 'minutes' => $minutes];
+        $sql = "SELECT COUNT(*) FROM gibbonLog
+                WHERE ip=:ip
+                AND FIND_IN_SET(title, :titleList)
+                AND timestamp >= DATE_SUB(NOW(), INTERVAL :minutes MINUTE)";
+
+        return (int) $this->db()->selectOne($sql, $data);
     }
 
     public function addLog($gibbonSchoolYearID, $module, $gibbonPersonID, $title, $array = null, $ip = null)

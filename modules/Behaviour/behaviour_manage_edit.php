@@ -53,14 +53,13 @@ if (isActionAccessible($guid, $connection2, '/modules/Behaviour/behaviour_manage
             ->add(__('Manage Behaviour Records'), 'behaviour_manage.php')
             ->add(__('Edit'));
         
-        $gibbonBehaviourID = $_GET['gibbonBehaviourID'] ?? null;
+        $gibbonBehaviourID = $_GET['gibbonBehaviourID'] ?? '';
         $gibbonPersonID = $_GET['gibbonPersonID'] ?? '';
         $gibbonFormGroupID = $_GET['gibbonFormGroupID'] ?? '';
         $gibbonYearGroupID = $_GET['gibbonYearGroupID'] ?? '';
         $type = $_GET['type'] ?? '';
-        
-        // Check if gibbonBehaviourID specified
-        $gibbonBehaviourID = $_GET['gibbonBehaviourID'] ?? '';
+
+        //Check if gibbonBehaviourID specified
         if ($gibbonBehaviourID == '') {
             $page->addError(__('You have not specified one or more required parameters.'));
         } else {
@@ -97,9 +96,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Behaviour/behaviour_manage
                         ->setIcon('search')
                         ->displayLabel()
                         ->addParam('gibbonPersonID', $gibbonPersonID)
-                        ->addParam('gibbonFormGroupID', $_GET['gibbonFormGroupID'])
-                        ->addParam('gibbonYearGroupID', $_GET['gibbonYearGroupID'])
-                        ->addParam('type', $_GET['type'])
+                        ->addParam('gibbonFormGroupID', $gibbonFormGroupID)
+                        ->addParam('gibbonYearGroupID', $gibbonYearGroupID)
+                        ->addParam('type', $type)
                         ->prepend((!empty($policyLink)) ? ' | ' : '');
                 }
 

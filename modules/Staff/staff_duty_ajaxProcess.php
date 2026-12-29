@@ -24,7 +24,7 @@ use Gibbon\Domain\Staff\StaffDutyPersonGateway;
 
 require_once __DIR__ . '/../../gibbon.php';
 
-$_GET = $container->get(Validator::class)->sanitize($_GET);
+$_POST = $container->get(Validator::class)->sanitize($_POST);
 
 $URL = $session->get('absoluteURL').'/index.php?q=/modules/Staff/staff_duty_edit.php';
 
@@ -34,10 +34,10 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/staff_duty_edit.php'
 } else {
     //Proceed!
 
-    $gibbonStaffDutyPersonID = $_GET['gibbonStaffDutyPersonID'] ?? null;
+    $gibbonStaffDutyPersonID = $_POST['gibbonStaffDutyPersonID'] ?? null;
     $data = [
-        'gibbonStaffDutyID' => $_GET['gibbonStaffDutyID'] ?? null,
-        'gibbonDaysOfWeekID' => $_GET['gibbonDaysOfWeekID'] ?? null,
+        'gibbonStaffDutyID' => $_POST['gibbonStaffDutyID'] ?? null,
+        'gibbonDaysOfWeekID' => $_POST['gibbonDaysOfWeekID'] ?? null,
     ];
 
     if (empty($gibbonStaffDutyPersonID) || empty($data['gibbonDaysOfWeekID']) || empty($data['gibbonStaffDutyID'])) {

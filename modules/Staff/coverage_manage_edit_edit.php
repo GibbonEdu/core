@@ -85,7 +85,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/coverage_manage_edit
             ->isRequired();
         $col->addTime('timeEnd')
             ->setClass('w-full')
-            ->chainedTo('timeStart', false)
+            ->chainedFrom('timeStart')
             ->isRequired();
 
     $row = $form->addRow();

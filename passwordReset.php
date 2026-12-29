@@ -22,13 +22,13 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 use Gibbon\Data\PasswordPolicy;
 use Gibbon\Forms\Form;
 use Gibbon\Data\Validator;
+use Gibbon\Domain\User\PersonResetGateway;
 
 $page->breadcrumbs->add(__('Password Reset'));
 
 $page->return->addReturns([
     'error0'   => __('Email address not set.'),
     'error4'   => __('Your request failed due to incorrect, non-existent or non-unique email address or username.'),
-    'error3'   => __('Email failed to send to {email}', ['email' => $_GET['email'] ?? '']),
     'error5'   => __('Your request failed due to non-matching passwords.'),
     'error6'   => __('Your request failed because your password does not meet the minimum requirements for strength.'),
     'error7'   => __('Your request failed because your new password is the same as your current password.'),
@@ -70,21 +70,17 @@ else {
     $_GET = $validator->sanitize($_GET);
 
     //Get URL parameters
-    $input = $_GET['input'] ?? null;
-    $key = (!empty($_GET['key']) ? $_GET['key'] : null);
-    $gibbonPersonResetID = (!empty($_GET['gibbonPersonResetID']) ? $_GET['gibbonPersonResetID'] : null);
+    $input = is_string($_GET['input'] ?? null) ? $_GET['input'] : null;
+    $key = (!empty($_GET['key']) && is_string($_GET['key']) ? $_GET['key'] : null);
+    $gibbonPersonResetID = (!empty($_GET['gibbonPersonResetID']) && is_string($_GET['gibbonPersonResetID']) ? $_GET['gibbonPersonResetID'] : null);
     $step = 2;
 
     $urlParams = compact('input', 'key', 'gibbonPersonResetID', 'step');
 
     //Verify authenticity of this request and check it is fresh (within 48 hours)
+    $reset = $container->get(PersonResetGateway::class)->getValidReset($gibbonPersonResetID, $key);
 
-        $data = array('key' => $key, 'gibbonPersonResetID' => $gibbonPersonResetID);
-        $sql = "SELECT * FROM gibbonPersonReset WHERE `key`=:key AND gibbonPersonResetID=:gibbonPersonResetID AND (timestamp > DATE_SUB(now(), INTERVAL 2 DAY))";
-        $result = $connection2->prepare($sql);
-        $result->execute($data);
-
-    if ($result->rowCount() != 1) {
+    if (empty($reset)) {
         $page->addError(__('Your reset request is invalid: you may not proceed.'));
     } else {
         echo "<div class='success'>";

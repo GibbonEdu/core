@@ -30,6 +30,7 @@ use Gibbon\Domain\Timetable\TimetableDayDateGateway;
 use Gibbon\Domain\School\SchoolYearSpecialDayGateway;
 use Gibbon\Domain\Planner\PlannerEntryGateway;
 use Gibbon\Domain\User\UserGateway;
+use Gibbon\Domain\System\SettingGateway;
 use Gibbon\Contracts\Services\Session;
 
 /**
@@ -47,8 +48,9 @@ class ClassesLayer extends AbstractTimetableLayer
     protected $specialDayGateway;
     protected $userGateway;
     protected $actionGateway;
+    protected $settingGateway;
 
-    public function __construct(Session $session, PlannerEntryGateway $plannerEntryGateway, TimetableDayGateway $timetableDayGateway, TimetableDayDateGateway $timetableDayDateGateway, SchoolYearSpecialDayGateway $specialDayGateway, UserGateway $userGateway)
+    public function __construct(Session $session, PlannerEntryGateway $plannerEntryGateway, TimetableDayGateway $timetableDayGateway, TimetableDayDateGateway $timetableDayDateGateway, SchoolYearSpecialDayGateway $specialDayGateway, UserGateway $userGateway, SettingGateway $settingGateway)
     {
         $this->session = $session;
 
@@ -57,6 +59,7 @@ class ClassesLayer extends AbstractTimetableLayer
         $this->timetableDayDateGateway = $timetableDayDateGateway;
         $this->specialDayGateway = $specialDayGateway;
         $this->userGateway = $userGateway;
+        $this->settingGateway = $settingGateway;
 
         $this->name = 'Classes';
         $this->color = 'blue';
@@ -86,6 +89,7 @@ class ClassesLayer extends AbstractTimetableLayer
             return $group;
         }, []);
 
+        $showAdHocLessons = $this->settingGateway->getSettingByScope('Planner', 'timetableShowAdHocLessons') == 'Y';
         $lessons = $this->plannerEntryGateway->selectPlannerEntriesByPersonAndDateRange($context->get('gibbonPersonID'), $dateRange->getStartDate()->format('Y-m-d'), $dateRange->getEndDate()->format('Y-m-d'))->fetchGroupedUnique();
 
         $classes = $this->timetableDayDateGateway->selectTimetabledPeriodsByPersonAndDateRange($context->get('gibbonPersonID'), $dateRange->getStartDate()->format('Y-m-d'), $dateRange->getEndDate()->format('Y-m-d'))->fetchAll();
@@ -187,7 +191,7 @@ class ClassesLayer extends AbstractTimetableLayer
                     $item->set('secondaryAction', [
                         'name'      => 'edit',
                         'label'     => __('Add Exception'),
-                        'url'       => Url::fromModuleRoute('Timetable Admin', 'tt_edit_day_edit_class_exception_addProcess')->withQueryParams(['gibbonSchoolYearID' => $context->get('gibbonSchoolYearID'), 'gibbonTTID' => $class['gibbonTTID'], 'gibbonTTDayID' => $class['gibbonTTDayID'], 'gibbonTTDayRowClassID' => $class['gibbonTTDayRowClassID'], 'gibbonTTColumnRowID' => $class['gibbonTTColumnRowID'], 'gibbonCourseClassID' => $class['gibbonCourseClassID'], 'gibbonPersonID' => $context->get('gibbonPersonID')])->directLink(),
+                        'url'       => Url::fromModuleRoute('Timetable Admin', 'tt_edit_day_edit_class_exception_add')->withQueryParams(['gibbonSchoolYearID' => $context->get('gibbonSchoolYearID'), 'gibbonTTID' => $class['gibbonTTID'], 'gibbonTTDayID' => $class['gibbonTTDayID'], 'gibbonTTDayRowClassID' => $class['gibbonTTDayRowClassID'], 'gibbonTTColumnRowID' => $class['gibbonTTColumnRowID'], 'gibbonCourseClassID' => $class['gibbonCourseClassID'], 'gibbonPersonID' => $context->get('gibbonPersonID')]),
                         'icon'      => 'user-minus',
                         'iconClass' => 'text-gray-600 hover:text-gray-800',
                     ]);
@@ -217,73 +221,76 @@ class ClassesLayer extends AbstractTimetableLayer
             
         }
 
-        foreach ($lessons as $lesson) {
-            $specialDay = $specialDays[$lesson['date']] ?? [];
-            if (!empty($specialDay['cancelClasses']) && $specialDay['cancelClasses'] == 'Y') continue;
+        // Show lesson plans that do not line up with a timetabled class?
+        if ($showAdHocLessons) {
+            foreach ($lessons as $lesson) {
+                $specialDay = $specialDays[$lesson['date']] ?? [];
+                if (!empty($specialDay['cancelClasses']) && $specialDay['cancelClasses'] == 'Y') continue;
 
-            // Build class shortcode prefix (same as slotted lessons)
-            $prefix = Format::courseClassName(
-                $lesson['courseNameShort'] ?? '',
-                $lesson['classNameShort'] ?? ''
-            );
+                // Build class shortcode prefix (same as slotted lessons)
+                $prefix = Format::courseClassName(
+                    $lesson['courseNameShort'] ?? '',
+                    $lesson['classNameShort'] ?? ''
+                );
 
-            // Look up teachers using gibbonCourseClassID (correct for loose lessons)
-            // Convert flat teacher fields into an array
-            $teachers = [];
+                // Look up teachers using gibbonCourseClassID (correct for loose lessons)
+                // Convert flat teacher fields into an array
+                $teachers = [];
 
-            if (!empty($lesson['teachers_surname'])) {
-                $teachers[] = [
-                    'title' => $lesson['teachers_title'],
-                    'preferredName' => $lesson['teachers_preferredName'],
-                    'surname' => $lesson['teachers_surname'],
-                ];
-            }
-
-            $teacherList = !empty($teachers)
-                ? __n('Teacher', 'Teachers', count($teachers)).': '.Format::nameList($teachers, 'Staff', false, true, ', ')
-                : '';
-
-            // Build enriched description
-            $description =
-                (!empty($teacherList) ? $teacherList.'<br>' : '');
-
-            $item = $this->createItem($lesson['date'])->loadData([
-                'type'        => __('Lesson'),
-                'title'       => $prefix,
-                'label'       => $lesson['courseName'],
-                'description' => $description,
-                'subtitle'    => $lesson['plannerRoomName'] ?? '',
-                'location'    => $lesson['plannerRoomName'] ?? '',
-                'phone'       => $lesson['plannerRoomPhone'] ?? '',
-                'timeStart'   => $lesson['timeStart'],
-                'timeEnd'     => $lesson['timeEnd'],
-                'link'        => Url::fromModuleRoute('Planner', 'planner_view_full')->withQueryParams([
-                    'viewBy'              => 'class',
-                    'gibbonCourseClassID' => $lesson['gibbonCourseClassID'],
-                    'gibbonPlannerEntryID'=> $lesson['gibbonPlannerEntryID']
-                ]),
-            ]);
- 
-            // Add a button for the lesson plan
-            $item->set('primaryAction', [
-                'name'      => 'view',
-                'label'     => __('Lesson planned: {name}',['name' => htmlPrep($lesson['name'])]),
-                'url'       => Url::fromModuleRoute('Planner', 'planner_view_full')->withQueryParams(['viewBy' => 'class', 'gibbonCourseClassID' => $lesson['gibbonCourseClassID'], 'gibbonPlannerEntryID' => $lesson['gibbonPlannerEntryID']]),
-                'icon'      => 'check',
-                'iconClass' => 'text-blue-500 hover:text-blue-800',
-            ]);
-
-            // Handle off timetable days
-            if (!empty($specialDay) && $specialDay['type'] == 'Off Timetable') {
-                if ($this->specialDayGateway->getIsClassOffTimetableByDate($lesson['gibbonSchoolYearID'], $lesson['gibbonCourseClassID'], $lesson['date'])) {
-                    $item->addStatus('offTimetable')
-                        ->set('type', __('Off Timetable'))
-                        ->set('subtitle', $specialDay['name'])
-                        ->set('style', 'stripe')
-                        ->set('color', 'gray');
+                if (!empty($lesson['teachers_surname'])) {
+                    $teachers[] = [
+                        'title' => $lesson['teachers_title'],
+                        'preferredName' => $lesson['teachers_preferredName'],
+                        'surname' => $lesson['teachers_surname'],
+                    ];
                 }
-            }
 
+                $teacherList = !empty($teachers)
+                    ? __n('Teacher', 'Teachers', count($teachers)).': '.Format::nameList($teachers, 'Staff', false, true, ', ')
+                    : '';
+
+                // Build enriched description
+                $description =
+                    (!empty($teacherList) ? $teacherList.'<br>' : '');
+
+                $item = $this->createItem($lesson['date'])->loadData([
+                    'type'        => __('Lesson'),
+                    'title'       => $prefix,
+                    'label'       => $lesson['courseName'],
+                    'description' => $description,
+                    'subtitle'    => $lesson['plannerRoomName'] ?? '',
+                    'location'    => $lesson['plannerRoomName'] ?? '',
+                    'phone'       => $lesson['plannerRoomPhone'] ?? '',
+                    'timeStart'   => $lesson['timeStart'],
+                    'timeEnd'     => $lesson['timeEnd'],
+                    'link'        => Url::fromModuleRoute('Planner', 'planner_view_full')->withQueryParams([
+                        'viewBy'              => 'class',
+                        'gibbonCourseClassID' => $lesson['gibbonCourseClassID'],
+                        'gibbonPlannerEntryID'=> $lesson['gibbonPlannerEntryID']
+                    ]),
+                ]);
+    
+                // Add a button for the lesson plan
+                $item->set('primaryAction', [
+                    'name'      => 'view',
+                    'label'     => __('Lesson planned: {name}',['name' => htmlPrep($lesson['name'])]),
+                    'url'       => Url::fromModuleRoute('Planner', 'planner_view_full')->withQueryParams(['viewBy' => 'class', 'gibbonCourseClassID' => $lesson['gibbonCourseClassID'], 'gibbonPlannerEntryID' => $lesson['gibbonPlannerEntryID']]),
+                    'icon'      => 'check',
+                    'iconClass' => 'text-blue-500 hover:text-blue-800',
+                ]);
+
+                // Handle off timetable days
+                if (!empty($specialDay) && $specialDay['type'] == 'Off Timetable') {
+                    if ($this->specialDayGateway->getIsClassOffTimetableByDate($lesson['gibbonSchoolYearID'], $lesson['gibbonCourseClassID'], $lesson['date'])) {
+                        $item->addStatus('offTimetable')
+                            ->set('type', __('Off Timetable'))
+                            ->set('subtitle', $specialDay['name'])
+                            ->set('style', 'stripe')
+                            ->set('color', 'gray');
+                    }
+                }
+
+            }
         }
 
         // Add off timetable days as all day events for students

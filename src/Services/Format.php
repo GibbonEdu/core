@@ -642,7 +642,7 @@ class Format
             $url = preg_replace('[/~`!@%#$%^&*()+={}\[\]|\\:;"\'<>,.?\/]', '', $url);
         }
 
-        $isExternal = stripos($url, static::$settings['absoluteURL']) === false && !$url instanceof Url;
+        $isExternal = !str_starts_with($url, '/') && !str_starts_with($url, static::$settings['absoluteURL']) && !$url instanceof Url;
         $url = str_replace(['"', "'"], ['%22', '%27'], $url);
         
         if (substr($url, 0, 2) == './') {
@@ -999,17 +999,17 @@ class Format
         switch ($size) {
             case 240:
             case 'lg':
-                $class .= 'w-48 sm:w-64 max-w-full p-1 mx-auto';
+                $class .= ' w-48 sm:w-64 max-w-full p-1 mx-auto';
                         $imageSize = 240;
                 break;
             case 75:
             case 'md':
-                $class .= 'w-20 lg:w-24 p-1';
+                $class .= ' w-20 lg:w-24 p-1';
                         $imageSize = 75;
                 break;
 
             case 'sm':
-                $class .= 'w-12 sm:w-20 p-px sm:p-1';
+                $class .= ' w-12 sm:w-20 p-px sm:p-1';
                         $imageSize = 75;
                 break;
 

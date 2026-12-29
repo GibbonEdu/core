@@ -38,7 +38,7 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
     exit;
 } else {
     // Proceed!
-    $amount = $_GET['amount'] ?? 20.00;
+    $amount = $_POST['paymentTest'] ?? 20.00;
 
     $payment = $container->get(Payment::class);
     $payment->setReturnURL($URLPayment);

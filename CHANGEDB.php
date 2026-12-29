@@ -404,12 +404,37 @@ ALTER TABLE `gibbonCalendarEventType` CHANGE `color` `color` VARCHAR(7) NULL, CH
 //v30.0.01
 ++$count;
 $sql[$count][0] = '30.0.01';
-$sql[$count][1] = "";
+$sql[$count][1] = "
+UPDATE `gibbonAction` SET URLList='calendar_view.php,calendar_event_view.php' WHERE name='View Calendar' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Calendar');end";
 
 //v30.0.02
 ++$count;
 $sql[$count][0] = '30.0.02';
 $sql[$count][1] = "";
+
+//v30.0.03
+++$count;
+$sql[$count][0] = '30.0.03';
+$sql[$count][1] = "";
+
+//v30.0.04
+++$count;
+$sql[$count][0] = '30.0.04';
+$sql[$count][1] = "
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'fileUpdater', 'File Updater Status', 'Tracks the current stage of the file updater.', 'idle');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'fileUpdaterBackup', 'File Updater Backup', 'Version number of the previous installed version.', '');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'backgroundUpdateProgress', 'Background Update Progress', '', '');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'cuttingEdgeCommit', 'Cutting Edge Commit', '', '');end
+";
+
+//v30.0.05
+++$count;
+$sql[$count][0] = '30.0.05';
+$sql[$count][1] = "
+ALTER TABLE `gibbonPersonReset` MODIFY `key` varchar(64) NOT NULL;end
+UPDATE `gibbonPersonReset` SET `key`=SHA2(`key`, 256) WHERE CHAR_LENGTH(`key`) < 64;end
+UPDATE `gibbonEmailTemplate` SET `templateSubject`=REPLACE(REPLACE(`templateSubject`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html'), `templateBody`=REPLACE(REPLACE(`templateBody`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html') WHERE `templateSubject` LIKE '%raw%' OR `templateBody` LIKE '%raw%';end
+";
 
 //v31.0.00
 ++$count;
@@ -459,5 +484,15 @@ ALTER TABLE `gibbonNotificationListener` ADD `scopeContext` VARCHAR(255) NULL AF
 ALTER TABLE `gibbonNotificationEvent` ADD `contextName` VARCHAR(255) NULL AFTER `scopes`;end
 UPDATE `gibbonNotificationEvent` SET `contextName`='Role Category', `scopes`='All,context' WHERE `event`='Flagged Field Data Updates' AND `moduleName`='Data Updater' AND `actionName`='Personal Data Updates';end
 UPDATE `gibbonNotificationEvent` SET `contextName`='Descriptor', `scopes`='All,context,gibbonPersonIDStudent,gibbonYearGroupID' WHERE `event` LIKE '% Record' AND `moduleName`='Behaviour';end
-
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'fileUpdater', 'File Updater Status', 'Tracks the current stage of the file updater.', 'idle');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'fileUpdaterBackup', 'File Updater Backup', 'Version number of the previous installed version.', '30.0.03');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'backgroundUpdateProgress', 'Background Update Progress', '', '');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('System Admin', 'cuttingEdgeCommit', 'Cutting Edge Commit', '', '');end
+INSERT IGNORE INTO `gibbonSetting` (`scope`, `name`, `nameDisplay`, `description`, `value`) VALUES ('Planner', 'timetableShowAdHocLessons', 'Show Ad-hoc Lesson Plans?', 'Should the timetable show lesson plans even if they don\'t line up with a timetabled class?', 'Y');end
+INSERT IGNORE INTO `gibbonAction` (`gibbonModuleID`, `name`, `precedence`, `category`, `description`, `URLList`, `entryURL`, `defaultPermissionAdmin`, `defaultPermissionTeacher`, `defaultPermissionStudent`, `defaultPermissionParent`, `defaultPermissionSupport`, `categoryPermissionStaff`, `categoryPermissionStudent`, `categoryPermissionParent`, `categoryPermissionOther`, `menuShow`, `entrySidebar`) VALUES ((SELECT gibbonModuleID FROM gibbonModule WHERE name='Form Groups'), 'View Form Groups_my', 0, 'Form Groups', 'View form groups the user is related to.', 'formGroups.php,formGroups_details.php', 'formGroups.php', 'Y', 'Y', 'Y', 'N', 'Y', 'Y', 'Y', 'N', 'N', 'Y', 'Y');end
+INSERT IGNORE INTO `gibbonPermission` (`gibbonRoleID`, `gibbonActionID`) VALUES (001, (SELECT gibbonActionID FROM gibbonAction WHERE name='View Form Groups_my' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Form Groups')));end
+INSERT IGNORE INTO `gibbonPermission` (`gibbonRoleID`, `gibbonActionID`) VALUES (002, (SELECT gibbonActionID FROM gibbonAction WHERE name='View Form Groups_my' AND gibbonModuleID=(SELECT gibbonModuleID FROM gibbonModule WHERE name='Form Groups')));end
+ALTER TABLE `gibbonPersonReset` MODIFY `key` varchar(64) NOT NULL;end
+UPDATE `gibbonPersonReset` SET `key`=SHA2(`key`, 256) WHERE CHAR_LENGTH(`key`) < 64;end
+UPDATE `gibbonEmailTemplate` SET `templateSubject`=REPLACE(REPLACE(`templateSubject`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html'), `templateBody`=REPLACE(REPLACE(`templateBody`, '|raw', '|sanitize_html'), '| raw', '| sanitize_html') WHERE `templateSubject` LIKE '%raw%' OR `templateBody` LIKE '%raw%';end
 ";

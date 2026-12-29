@@ -36,7 +36,7 @@ if (isActionAccessible($guid, $connection2, '/modules/System Admin/thirdPartySet
     exit;
 } else {
     // Proceed!
-    $email = $_GET['email'] ?? $session->get('email');
+    $email = $_POST['emailTest'] ?? $session->get('email');
 
     $mail = $container->get(Mailer::class);
     $mail->SMTPDebug = 2;

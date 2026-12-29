@@ -37,22 +37,36 @@ if (isActionAccessible($guid, $connection2, '/modules/Behaviour/behaviour_manage
         // Proceed!
         // Check if gibbonBehaviourID specified
         $gibbonBehaviourID = $_GET['gibbonBehaviourID'] ?? '';
+        $gibbonPersonID = $_GET['gibbonPersonID'] ?? '';
+        $gibbonFormGroupID = $_GET['gibbonFormGroupID'] ?? '';
+        $gibbonYearGroupID = $_GET['gibbonYearGroupID'] ?? '';
+        $type = $_GET['type'] ?? '';
+
         if ($gibbonBehaviourID == '') {
             $page->addError(__('You have not specified one or more required parameters.'));
         } else {
-            $result = $container->get(BehaviourGateway::class)->getByID($gibbonBehaviourID);
+            $result = [];
+            if ($highestAction == 'Manage Behaviour Records_all' || $highestAction == 'Manage Behaviour Records_my') {
+                $data = ['gibbonBehaviourID' => $gibbonBehaviourID, 'gibbonSchoolYearID' => $session->get('gibbonSchoolYearID')];
+
+                if ($highestAction == 'Manage Behaviour Records_my') {
+                    $data['gibbonPersonIDCreator'] = $session->get('gibbonPersonID');
+                }
+
+                $result = $container->get(BehaviourGateway::class)->selectBy($data)->fetch();
+            }
 
             if (empty($result)) {
                 $page->addError(__('The selected record does not exist, or you do not have access to it.'));
             } else {
-                $form = DeleteForm::createForm($session->get('absoluteURL').'/modules/'.$session->get('module')."/behaviour_manage_deleteProcess.php?type=".($_GET['type'] ?? ''), true, false);
+                $form = DeleteForm::createForm($session->get('absoluteURL').'/modules/'.$session->get('module')."/behaviour_manage_deleteProcess.php?type=".$type, true, false);
 
                 $form->addHiddenValue('gibbonBehaviourID', $gibbonBehaviourID);
-                $form->addHiddenValue('gibbonPersonID', $_GET['gibbonPersonID'] ?? '');
-                $form->addHiddenValue('gibbonFormGroupID', $_GET['gibbonFormGroupID'] ?? '');
-                $form->addHiddenValue('gibbonYearGroupID', $_GET['gibbonYearGroupID'] ?? '');          
+                $form->addHiddenValue('gibbonPersonID', $gibbonPersonID);
+                $form->addHiddenValue('gibbonFormGroupID', $gibbonFormGroupID);
+                $form->addHiddenValue('gibbonYearGroupID', $gibbonYearGroupID);
 
-	            $form->addRow()->addConfirmSubmit();
+                $form->addRow()->addConfirmSubmit();
                 echo $form->getOutput();
             }
         }
