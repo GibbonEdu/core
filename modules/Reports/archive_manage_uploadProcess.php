@@ -144,13 +144,14 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_upl
         ];
 
         $inserted = $reportArchiveEntryGateway->insertAndUpdate($archiveEntry, $archiveEntry);
-        if ($inserted) {
+        $archiveEntryID = $existingReport['gibbonReportArchiveEntryID'] ?? $inserted;
+        if ($inserted !== false && !empty($archiveEntryID)) {
             $count++;
             
             // Record file tracking
-            $fileMetaData = $fileUploader->getFileMetaData($archiveEntry['filePath']);
+            $fileMetaData = $fileUploader->getFileMetaData($report['relativePath']);
             if (!empty($fileMetaData)) {
-                $gibbonFileID = $container->get(FileHandler::class)->recordFileUpload($fileMetaData, 'gibbonReportArchiveEntry', $inserted, 'filePath');
+                $gibbonFileID = $container->get(FileHandler::class)->recordFileUpload($fileMetaData, 'gibbonReportArchiveEntry', $archiveEntryID, 'filePath');
                 
                 if (empty($gibbonFileID)) {
                     $partialFail = true;

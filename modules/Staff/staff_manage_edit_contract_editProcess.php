@@ -22,7 +22,6 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 use Gibbon\Services\Format;
 use Gibbon\Data\Validator;
 use Gibbon\Contracts\Filesystem\FileHandler;
-use PDOException;
 
 require_once __DIR__ . '/../../gibbon.php';
 

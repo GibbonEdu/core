@@ -31,6 +31,7 @@ $URL = $session->get('absoluteURL').'/index.php?q=/modules/Staff/staff_duty_edit
 if (isActionAccessible($guid, $connection2, '/modules/Staff/staff_duty_edit.php') == false) {
     $URL .= '&return=error0';
     header("Location: {$URL}");
+    exit;
 } else {
     //Proceed!
 
@@ -43,6 +44,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/staff_duty_edit.php'
     if (empty($gibbonStaffDutyPersonID) || empty($data['gibbonDaysOfWeekID']) || empty($data['gibbonStaffDutyID'])) {
         $URL .= '&return=error1';
         header("Location: {$URL}");
+        exit;
     }
 
     $staffDutyPersonGateway = $container->get(StaffDutyPersonGateway::class);

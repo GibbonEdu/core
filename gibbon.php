@@ -157,8 +157,9 @@ $isProcessScript = (bool) preg_match('/process(bulk)?(exportcontents)?\.php$/i',
 $isBulkExport = (bool) preg_match('/processbulk\.php$/i', $scriptName) && (($_POST['action'] ?? '') === 'export');
 $isAjaxProcess = stripos($scriptName, 'ajax') !== false;
 $isPaymentScript = isset($_REQUEST['paymentState']);
+$isAjaxFileUpload = $isAjaxProcess && empty($_POST) && !empty($_FILES);
 
-if ($isProcessScript && !$isPaymentScript) {
+if ($isProcessScript && !$isPaymentScript && !$isAjaxFileUpload) {
     
     $referrer = (new Url($_SERVER['HTTP_REFERER'] ?? ''));
     $origin = Url::fromHandlerRoute('index.php')->withAbsoluteUrl();

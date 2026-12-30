@@ -277,9 +277,4 @@ class FileHandler implements FileHandlerInterface
             unlink($absolutePath);
         }
     }
-
-    protected function getStoredFilePath(string $filePath): ?string
-    {
-        return FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $filePath);
-    }
 }
