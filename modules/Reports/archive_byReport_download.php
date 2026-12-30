@@ -24,6 +24,7 @@ use Gibbon\Domain\School\YearGroupGateway;
 use Gibbon\Module\Reports\Domain\ReportArchiveEntryGateway;
 use Gibbon\Module\Reports\Domain\ReportArchiveGateway;
 use Gibbon\Module\Reports\Domain\ReportGateway;
+use Gibbon\Filesystem\FileValidator;
 
 require_once __DIR__ . '/../../gibbon.php';
 
@@ -101,12 +102,12 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_byReport_d
         $filename = basename($archiveEntry['filePath']);
     }
 
-    $filepath = realpath($session->get('absolutePath') . $archive['path'] .'/'. $archiveEntry['filePath']);
+    $filepath = FileValidator::resolveStoredPath($session->get('absolutePath'), FileValidator::trimPath($archive['path'], $archiveEntry['filePath'] ?? ''));
 
     $outputType = ($action == 'view')? 'inline' : 'attachment';
 
     // Stream the file
-    if (file_exists($filepath)) {
+    if (!empty($filepath)) {
         header('Content-Description: File Transfer');
         header('Content-Type: application/pdf');
         header('Content-Disposition: '.$outputType.'; filename="'.htmlentities($filename).'"');

@@ -22,6 +22,7 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 use Gibbon\Module\Reports\Domain\ReportArchiveGateway;
 use Gibbon\Services\Format;
 use Gibbon\Data\Validator;
+use Gibbon\Filesystem\FileValidator;
 
 require_once __DIR__ . '/../../gibbon.php';
 
@@ -40,7 +41,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Reports/archive_manage_add
 
     $path = $_POST['path'] ?? '';
     if (substr($path, 0, 8) != '/uploads') {
-        $path = '/uploads/' . trim($path, ' /');
+        $path = '/'.FileValidator::trimPath('uploads', $path);
     }
 
     $securePath = $validator->sanitizeFilePath($path, $session->get('absolutePath'));

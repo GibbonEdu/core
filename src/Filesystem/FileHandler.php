@@ -52,11 +52,15 @@ class FileHandler implements FileHandlerInterface
      * {@inheritdoc}
      */
     public function recordFileUpload(array $metaData, string $foreignTable, int|string $foreignTableID, string $foreignColumn)
-    {
-        if (!is_file($metaData['absolutePath'] ?? '')) {
+    {     
+        $relativePath = FileValidator::trimPath((string) ($metaData['filePath'] ?? ''));
+        $realPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
+        if ($realPath === null) {
             return false;
         }
-
+      
+        $metaData['filePath'] = $relativePath;
+      
         // Begin database transaction
         $this->db->beginTransaction();
 
@@ -96,15 +100,17 @@ class FileHandler implements FileHandlerInterface
                 $this->db->rollBack();
                 return false;
             }
-
-            if (($oldFile['filePath'] ?? '') !== ($metaData['filePath'] ?? '')) {
+          
+            $oldRealPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), (string) ($oldFile['filePath'] ?? ''));
+            if ($oldRealPath !== null && $oldRealPath !== $realPath) {
                 $oldFilePath = $oldFile['filePath'];
             }
         }
 
         // All operations succeeded, commit the transaction
         $this->db->commit();
-
+      
+        // Delete old file only after successful commit (for updates only)
         if ($oldFilePath !== null) {
             $this->unlinkIfUnused($oldFilePath);
         }
@@ -115,11 +121,19 @@ class FileHandler implements FileHandlerInterface
 
     protected function insertAndUpdateFile(array $metaData, $gibbonFileID = null)
     {
+        $relativePath = FileValidator::trimPath((string) ($metaData['filePath'] ?? ''));
+        $realPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $relativePath);
+        if ($realPath === null) {
+            return false;
+        }
+
         // Calculate SHA-256 checksum
-        $checksum = hash_file('sha256', $metaData['absolutePath']);
+        $checksum = hash_file('sha256', $realPath);
         if ($checksum === false) {
             return false;
         }
+
+        $metaData['filePath'] = $relativePath;
 
         // Build data array with all fields
         $data = [
@@ -175,7 +189,7 @@ class FileHandler implements FileHandlerInterface
             $this->db->rollBack();
             return false;
         }
-
+      
         $this->db->commit();
 
         if ($pointerCount == 0) {
@@ -199,8 +213,10 @@ class FileHandler implements FileHandlerInterface
             return (string) (int) $existing['gibbonFileID'];
         }
 
-        $storedPath = $this->getStoredFilePath($filePath);
-        if ($storedPath === null || $storedPath !== realpath($metaData['absolutePath'] ?? '')) {
+        $storedPath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $filePath);
+        $uploadPath = realpath((string) ($metaData['absolutePath'] ?? ''));
+      
+        if ($storedPath === null || $uploadPath === false || $storedPath !== str_replace('\\', '/', $uploadPath)) {
             return false;
         }
 
@@ -256,28 +272,9 @@ class FileHandler implements FileHandlerInterface
             return;
         }
 
-        $absolutePath = $this->getStoredFilePath($filePath);
+        $absolutePath = FileValidator::resolveStoredPath((string) $this->session->get('absolutePath'), $filePath);
         if ($absolutePath !== null) {
             unlink($absolutePath);
         }
-    }
-
-    protected function getStoredFilePath(string $filePath): ?string
-    {
-        if ($filePath === '' || str_contains($filePath, "\0") || str_contains($filePath, '..')) {
-            return null;
-        }
-
-        $root = realpath((string) $this->session->get('absolutePath'));
-        if ($root === false) {
-            return null;
-        }
-
-        $absolutePath = realpath($root.'/'.ltrim($filePath, '/'));
-        if ($absolutePath === false || !is_file($absolutePath) || !str_starts_with($absolutePath, $root.'/')) {
-            return null;
-        }
-
-        return $absolutePath;
     }
 }

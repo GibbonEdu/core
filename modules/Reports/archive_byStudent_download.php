@@ -26,13 +26,17 @@ use Gibbon\Domain\FormGroups\FormGroupGateway;
 use Gibbon\Module\Reports\Domain\ReportGateway;
 use Gibbon\Module\Reports\Domain\ReportArchiveEntryGateway;
 use Gibbon\Module\Reports\Domain\ReportArchiveGateway;
+use Gibbon\Filesystem\FileValidator;
 
 require_once __DIR__ . '/../../gibbon.php';
 
 $accessToken = $_GET['token'] ?? '';
 $gibbonPersonIDAccessed = $_GET['gibbonPersonIDAccessed'] ?? $session->get('gibbonPersonID');
 
-$returnPath = $session->get('absoluteURL').'/index.php?q=/modules/Reports/archive_byStudent_view.php&gibbonPersonID='.($_GET['gibbonPersonID'] ?? '');
+$gibbonPersonIDReturn = $_GET['gibbonPersonID'] ?? '';
+$returnPath = !empty($gibbonPersonIDReturn)
+    ? $session->get('absoluteURL').'/index.php?q=/modules/Reports/archive_byStudent_view.php&gibbonPersonID='.$gibbonPersonIDReturn
+    : $session->get('absoluteURL').'/index.php?q=/modules/Reports/archive_byStudent.php';
 
 if (empty($accessToken) && isActionAccessible($guid, $connection2, '/modules/Reports/archive_byStudent_download.php') == false) {
     // Access denied
@@ -150,11 +154,11 @@ if (empty($accessToken) && isActionAccessible($guid, $connection2, '/modules/Rep
         $filename = basename($archiveEntry['filePath']);
     }
 
-    $filepath = realpath($session->get('absolutePath') . $archive['path'] .'/'. $archiveEntry['filePath']);
+    $filepath = FileValidator::resolveStoredPath($session->get('absolutePath'), FileValidator::trimPath($archive['path'], $archiveEntry['filePath'] ?? ''));
     $outputType = ($action == 'view')? 'inline' : 'attachment';
 
     // Stream the file
-    if (file_exists($filepath)) {
+    if (!empty($filepath)) {
         if ($roleCategory == 'Parent' && !empty($gibbonPersonIDAccessed)) {
             // Update the archive with the most recent parent access info
             $reportArchiveEntryGateway->update($archiveEntry['gibbonReportArchiveEntryID'], [
