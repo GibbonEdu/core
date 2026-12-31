@@ -159,14 +159,14 @@ if (isActionAccessible($guid, $connection2, '/modules/User Admin/user_manage_add
             ->addPasswordPolicy($container->get(PasswordPolicy::class))
             ->addGeneratePasswordButton($form)
             ->required()
-            ->maxLength(30);
+            ->maxLength(255);
 
     $row = $form->addRow();
         $row->addLabel('passwordConfirm', __('Confirm Password'));
         $row->addPassword('passwordConfirm')
             ->addConfirmation('passwordNew')
             ->required()
-            ->maxLength(30);
+            ->maxLength(255);
 
     $row = $form->addRow();
         $row->addLabel('status', __('Status'))->description(__('This determines visibility within the system.'));

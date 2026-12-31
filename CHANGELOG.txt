@@ -133,6 +133,7 @@ v31.0.00
         Timetable Admin: fixed error preventing the copy of courses to next year
         Timetable Admin: fixed Sync Course Enrolment creating duplicate class enrolments for students repeating a year group
         Admissions: fixed Home Address (Country) not being translated when displaying application form data
+        System: increased the maximum password length from 30 to 255 characters so long passwords and passphrases can be set and used to log in
 
 v30.0.05
 --------

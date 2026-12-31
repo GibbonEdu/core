@@ -281,7 +281,7 @@ class Sidebar implements OutputableInterface, ContainerAwareInterface
                         $row->addPassword('password')
                             ->groupAlign('right')
                             ->required()
-                            ->maxLength(30)
+                            ->maxLength(255)
                             ->setClass('w-full flex-grow py-2')
                             ->setAria('label', __('Password'))
                             ->placeholder(__('Password'))

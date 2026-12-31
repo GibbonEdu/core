@@ -533,13 +533,13 @@ class InstallController
             $row->addPassword('passwordNew')
                 ->addPasswordPolicy(new PasswordPolicy(true, true, false, 8))
                 ->required()
-                ->maxLength(30);
+                ->maxLength(255);
 
         $row = $form->addRow();
             $row->addLabel('passwordConfirm', __('Confirm Password'));
             $row->addPassword('passwordConfirm')
                 ->required()
-                ->maxLength(30)
+                ->maxLength(255)
                 ->addValidation('Validate.Confirmation', "match: 'passwordNew'");
 
         $form->addRow()->addHeading('System Settings', __('System Settings'));

@@ -76,7 +76,7 @@ if (!$session->exists("username")) {
         $row->addLabel('password', __('Current Password'));
         $row->addPassword('password')
             ->required()
-            ->maxLength(30);
+            ->maxLength(255);
 
     $row = $form->addRow();
         $row->addLabel('passwordNew', __('New Password'));
@@ -84,14 +84,14 @@ if (!$session->exists("username")) {
             ->addPasswordPolicy($container->get(PasswordPolicy::class))
             ->addGeneratePasswordButton($form)
             ->required()
-            ->maxLength(30);
+            ->maxLength(255);
 
     $row = $form->addRow();
         $row->addLabel('passwordConfirm', __('Confirm New Password'));
         $row->addPassword('passwordConfirm')
             ->addConfirmation('passwordNew')
             ->required()
-            ->maxLength(30);
+            ->maxLength(255);
 
     // if ($secretcheck == 'Y') {
     //     $row = $form->addRow();
