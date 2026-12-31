@@ -48,7 +48,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_mana
     $activityGateway = $container->get(ActivityGateway::class);
     $activityPhotoGateway = $container->get(ActivityPhotoGateway::class);
 
-    if (!$activityGateway->exists($gibbonActivityID)) {
+    $activity = $activityGateway->getByID($gibbonActivityID);
+
+    if (empty($activity)) {
         $URL .= '&return=error1';
         header("Location: {$URL}");
     } else {
@@ -115,7 +117,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_mana
                     $slot['timeEnd'] = $temp;
                 }
 
-                $slot['gibbonActivityID'] = $gibbonActivityID;
+                $slot['gibbonActivityID'] = $activity['gibbonActivityID'];
 
                 $type = $slot['location'] ?? 'Internal';
                 if ($type == 'Internal') {
@@ -127,7 +129,12 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_mana
                 unset($slot['location']);
 
                 if (!empty($slot['gibbonActivitySlotID'])) {
-                    $gibbonActivitySlotID = $slot['gibbonActivitySlotID'];
+                    $existingSlot = $activitySlotGateway->getByID($slot['gibbonActivitySlotID']);
+                    if (empty($existingSlot) || $existingSlot['gibbonActivityID'] != $activity['gibbonActivityID']) {
+                        $partialFail = true;
+                        continue;
+                    }
+                    $gibbonActivitySlotID = $existingSlot['gibbonActivitySlotID'];
                     $activitySlotGateway->update($gibbonActivitySlotID, $slot);
                 } else {
                     $gibbonActivitySlotID = $activitySlotGateway->insert($slot);
@@ -136,7 +143,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_mana
                 $activitySlots[] = str_pad($gibbonActivitySlotID, 10, 0, STR_PAD_LEFT);
             }
 
-            $activitySlotGateway->deleteActivitySlotsNotInList($gibbonActivityID, $activitySlots);
+            $activitySlotGateway->deleteActivitySlotsNotInList($activity['gibbonActivityID'], $activitySlots);
 
             // Scan through staff
             $staff = $_POST['staff'] ?? [];
@@ -151,10 +158,10 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_mana
             if (count($staff) > 0) {
                 foreach ($staff as $staffPersonID) {
                     //Check to see if person is already registered in this activity
-                    $resultGuest = $activityStaffGateway->selectActivityStaffByID($gibbonActivityID, $staffPersonID);
+                    $resultGuest = $activityStaffGateway->selectActivityStaffByID($activity['gibbonActivityID'], $staffPersonID);
 
                     if ($resultGuest->isEmpty()) {
-                        if (!$activityStaffGateway->insertActivityStaff($gibbonActivityID, $staffPersonID, $role)) {
+                        if (!$activityStaffGateway->insertActivityStaff($activity['gibbonActivityID'], $staffPersonID, $role)) {
                             $partialFail = true;
                         }
                     }
@@ -173,11 +180,22 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_mana
             foreach ($photos as $index => $photo) {
 
                 $photoData = [
-                    'gibbonActivityID' => $gibbonActivityID,
-                    'filePath'           => $photo['filePath'] ?? '',
+                    'gibbonActivityID' => $activity['gibbonActivityID'],
+                    'filePath'           => '',
                     'caption'            => $photo['caption'] ?? '',
                     'sequenceNumber'     => array_search($index, $photoOrder) ?? false,
                 ];
+
+                $gibbonActivityPhotoID = $photo['gibbonActivityPhotoID'] ?? '';
+                if (!empty($gibbonActivityPhotoID)) {
+                    $existingPhoto = $activityPhotoGateway->getByID($gibbonActivityPhotoID);
+                    if (empty($existingPhoto) || $existingPhoto['gibbonActivityID'] != $activity['gibbonActivityID']) {
+                        $partialFail = true;
+                        continue;
+                    }
+                    $gibbonActivityPhotoID = $existingPhoto['gibbonActivityPhotoID'];
+                    $photoData['filePath'] = $existingPhoto['filePath'] ?? '';
+                }
 
                 $fileMetaData = null;
                 if (!empty($_FILES['photos']['tmp_name'][$index]['fileUpload'])) {
@@ -191,22 +209,24 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_mana
             
                     // Upload the file, return the /uploads relative path
                     $activityName = str_replace(' ', '-', $name);
-                    $photoData['filePath'] = $fileUploader->uploadAndResizeImage($file, $activityName, 1024, 80);
+                    $uploadedPath = $fileUploader->uploadAndResizeImage($file, $activityName, 1024, 80);
+                    if (empty($uploadedPath)) {
+                        $partialFail = true;
+                    } else {
+                        $photoData['filePath'] = $uploadedPath;
+                        $fileMetaData = $fileUploader->getFileMetaData($photoData['filePath']);
+                    }
                 }
 
                 if (empty($photoData['filePath'])) {
                     $partialFail = true;
                     continue;
-                } else {
-                    $fileMetaData = $fileUploader->getFileMetaData($photoData['filePath']);
                 }
 
                 if ($photoData['sequenceNumber'] === false) {
                     $photoData['sequenceNumber'] = $photoSequence;
                     $photoSequence++;
                 }
-
-                $gibbonActivityPhotoID = $photo['gibbonActivityPhotoID'] ?? '';
 
                 if (!empty($gibbonActivityPhotoID)) {
                     $partialFail &= !$activityPhotoGateway->update($gibbonActivityPhotoID, $photoData);
@@ -228,7 +248,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_mana
             }
 
             // Remove photos that have been deleted from the filesystem
-            $cleanupPhotos = $activityPhotoGateway->selectPhotosNotInList($gibbonActivityID, $photoIDs)->fetchAll();
+            $cleanupPhotos = $activityPhotoGateway->selectPhotosNotInList($activity['gibbonActivityID'], $photoIDs)->fetchAll();
             foreach ($cleanupPhotos as $photo) {
                 $photoPath = $session->get('absolutePath').'/'.$photo['filePath'];
                 if (!empty($photo['filePath']) && file_exists($photoPath)) {

@@ -342,6 +342,10 @@ class ImportType
         Connection $pdo = null
     )
     {
+        if (!is_string($importTypeName) || basename($importTypeName) !== $importTypeName) {
+            return null;
+        }
+
         // Check custom first, this allows for local overrides
         $path = self::getCustomImportTypeDir($settingGateway).'/'.$importTypeName.'.yml';
         if (!file_exists($path)) {

@@ -42,6 +42,11 @@ if (isActionAccessible($guid, $connection2, "/modules/System Admin/import_run.ph
     $passwordPolicy = $container->get(PasswordPolicy::class);
     $importType = ImportType::loadImportType($type, $container->get(SettingGateway::class), $passwordPolicy, $container->get(PersonalDataFieldSettings::class), $pdo);
 
+    if (empty($importType)) {
+        echo Format::alert(__('Your request failed because your inputs were invalid.'));
+        return;
+    }
+
     $nameParts = array_map('trim', explode('-', $importType->getDetail('name')));
     $name = implode(' - ', array_map('__', $nameParts));
 
@@ -58,9 +63,6 @@ if (isActionAccessible($guid, $connection2, "/modules/System Admin/import_run.ph
 
     if ($importType->isImportAccessible($guid, $connection2) == false) {
         echo Format::alert(__('You do not have access to this action.'));
-        return;
-    } elseif (empty($importType)) {
-        echo Format::alert(__('Your request failed because your inputs were invalid.'));
         return;
     } elseif (!$importType->isValid()) {
         echo Format::alert(__('There was an error reading the file {value}.', ['value' => $type]));
