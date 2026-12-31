@@ -50,6 +50,10 @@ if (isActionAccessible($guid, $connection2, "/modules/System Admin/import_histor
 
 
     $importType = ImportType::loadImportType($importData['type'], $container->get(SettingGateway::class), $container->get(PasswordPolicy::class), $container->get(PersonalDataFieldSettings::class), $pdo);
+    if (empty($importType)) {
+        echo $page->getBlankSlate();
+        return;
+    }
     $importData['name'] = $importType->getDetail('name');
 
     echo $page->fetchFromTemplate('importer.twig.html', array_merge($importData, $importResults));

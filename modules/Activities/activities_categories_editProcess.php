@@ -47,7 +47,6 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_cate
         'nameShort'             => $_POST['nameShort'] ?? '',
         'signUpChoices'         => $_POST['signUpChoices'] ?? '3',
         'description'           => $_POST['description'] ?? '',
-        'backgroundImage'       => $_POST['backgroundImage'] ?? '',
         'active'                => $_POST['active'] ?? '',
         'viewableDate'          => !empty($_POST['viewableDate'])
                                 ? Format::dateConvert($_POST['viewableDate']).' '.($_POST['viewableTime'] ?? '00:00')
@@ -72,7 +71,8 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_cate
     }
 
     // Validate the database relationships exist
-    if (!$categoryGateway->exists($gibbonActivityCategoryID)) {
+    $oldRecord = $categoryGateway->getByID($gibbonActivityCategoryID);
+    if (empty($oldRecord)) {
         $URL .= '&return=error2';
         header("Location: {$URL}");
         exit;
@@ -94,20 +94,18 @@ if (isActionAccessible($guid, $connection2, '/modules/Activities/activities_cate
         $file = $_FILES['backgroundImageFile'] ?? null;
 
         // Upload the file, return the /uploads relative path
-        $data['backgroundImage'] = $fileUploader->uploadFromPost($file, $data['name']);
+        $data['backgroundImage'] = $fileUploader->uploadFromPost($file, $data['name']) ?: '';
         
         if (empty($data['backgroundImage'])) {
             $partialFail = true;
+            $data['backgroundImage'] = $oldRecord['backgroundImage'] ?? '';
         } else {
             $fileMetaData = $fileUploader->getFileMetaData($data['backgroundImage']);
         }
 
     } else {
-        // $data['backgroundImage'] = $_POST['backgroundImage'] ?? '';
+        $data['backgroundImage'] = !empty($_POST['backgroundImage']) ? ($oldRecord['backgroundImage'] ?? '') : '';
     }
-
-    // Get the old record to check for file deletion
-    $oldRecord = $categoryGateway->getByID($gibbonActivityCategoryID);
 
     // Update the record
     $updated = $categoryGateway->update($gibbonActivityCategoryID, $data);

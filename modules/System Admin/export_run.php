@@ -56,12 +56,12 @@ if (isActionAccessible($guid, $connection2, "/modules/System Admin/export_run.ph
     $passwordPolicy = $container->get(PasswordPolicy::class);
     $importType = ImportType::loadImportType($type, $settingGateway, $passwordPolicy, $container->get(PersonalDataFieldSettings::class), $pdo);
 
-    if ($importType->isImportAccessible($guid, $connection2) == false) {
-        $URL .= '&return=error0';
+    if (empty($importType) || !$importType->isValid()) {
+        $URL .= '&return=error1';
         header("Location: {$URL}");
         exit;
-    } elseif (empty($importType) || !$importType->isValid()) {
-        $URL .= '&return=error1';
+    } elseif ($importType->isImportAccessible($guid, $connection2) == false) {
+        $URL .= '&return=error0';
         header("Location: {$URL}");
         exit;
     }
