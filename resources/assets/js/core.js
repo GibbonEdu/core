@@ -690,10 +690,8 @@ MultiSelect.prototype.sortSelect = function (list, sortValues) {
         _.sortSelect($(this), sortValues);
     });
 
-    var options = $("option", list);
-    if (list.is("select")) {
-        options = options.not("optgroup option");
-    }
+    var options = list.children("option");
+    if (options.length < 2) return;
 
     if (sortValues == null) {
         sortValues = {};
@@ -703,18 +701,18 @@ MultiSelect.prototype.sortSelect = function (list, sortValues) {
         .map(function (_, o) {
             return {
                 tSort: sortValues[o.value] + $(o).text(),
-                t: $(o).text(),
-                v: o.value,
+                option: o,
             };
         })
         .get();
     arr.sort(function (o1, o2) {
         return o1.tSort > o2.tSort ? 1 : o1.tSort < o2.tSort ? -1 : 0;
     });
-    options.each(function (i, o) {
-        o.value = arr[i].v;
-        $(o).text(arr[i].t);
-    });
+    // Move the options with their selection and visibility, keeping optgroups in place.
+    var index = 0;
+    list.append(list.children().get().map(function (child) {
+        return child.tagName === "OPTION" ? arr[index++].option : child;
+    }));
 };
 
 // Add the prototype method to jQuery
