@@ -13,6 +13,7 @@ namespace Gibbon\Forms;
 
 use PHPUnit\Framework\TestCase;
 use Gibbon\Forms\FormFactoryInterface;
+use Gibbon\Services\Format;
 
 /**
  * @covers FormFactory
@@ -25,5 +26,22 @@ class FormFactoryTest extends TestCase
             FormFactory::class,
             FormFactory::create()
         );
+    }
+
+    public function testCurrencySelectOffersNanoInTheFormatThatFormatReads()
+    {
+        $options = FormFactory::create()->createSelectCurrency('currency')->getOptions();
+        $this->assertArrayHasKey('XNO Ӿ', $options['OTHERS']);
+
+        // Format::setupFromSession reads the code from the first three characters
+        // and the symbol from the rest, after the space
+        $value = 'XNO Ӿ';
+        Format::setup([
+            'code'               => 'en_GB',
+            'dateFormatGenerate' => false,
+            'currencyName'       => substr($value, 0, 3),
+            'currencySymbol'     => substr($value, 4),
+        ]);
+        $this->assertEquals('Ӿ1.50 (XNO)', Format::currency(1.5, true));
     }
 }

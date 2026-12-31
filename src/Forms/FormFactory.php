@@ -546,6 +546,7 @@ class FormFactory implements FormFactoryInterface
                 'MZN MT' => 'Mozambique Metical (MT)',
                 'MAD' => 'Moroccan Dirham (MAD)',
                 'NAD N$' => 'Namibian Dollar (N$)',
+                'XNO Ӿ' => 'Nano (Ӿ)',
                 'NPR ₨' => 'Nepalese Rupee (₨)',
                 'NIO C$' => 'Nicaraguan Córdoba (C$)',
                 'NGN ₦' => 'Nigerian Naira (₦)',
